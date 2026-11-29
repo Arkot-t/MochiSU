@@ -214,6 +214,13 @@ jobs:
           done | sort -k2 > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
+      # This job only downloads artifacts, so fetch the notes templates (just that folder) into its own subfolder
+      - name: Get the release-notes templates
+        uses: actions/checkout@v7
+        with:
+          path: _src
+          sparse-checkout: .github/release-notes
+
       # The notes live in .github/release-notes/<edition>.md (English). Edit them there when a new phone test comes in.
       # Kitsune has not been run on any phone and its notes say so.
       - name: Compose release notes
@@ -232,7 +239,7 @@ jobs:
           {
             if [ -n "$EXTRA" ]; then printf '%s\n\n' "$EXTRA"; fi
             if [ -n "$tpl" ]; then
-              sed "s/<version>/$VERSION/g" ".github/release-notes/$tpl.md"
+              sed "s/<version>/$VERSION/g" "_src/.github/release-notes/$tpl.md"
             else
               echo "> **Pre-release.** Built editions: $EDITIONS. No phone test recorded for this combination."
             fi
