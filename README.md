@@ -95,7 +95,7 @@ Reboot and open the app: it should say **Working**, and show **Manager signature
 
 ## 🧪 Status: what is and is not verified
 
-Tested by the maintainer, one device of each kind. "Verified" means it was seen working on that phone, not that it was tested at scale. The v0.2 apps of all three editions were later installed on the maintainer's phones and worked.
+Tested by the maintainer, one device of each kind. "Verified" means it was seen working on that phone, not that it was tested at scale. The v0.2.0 apps of all three editions were later installed on the maintainer's phones and worked.
 
 | Phone | What was tested | Result |
 | --- | --- | --- |
