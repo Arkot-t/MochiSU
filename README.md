@@ -1,3 +1,5 @@
+> **Branch `susfs` - MochiSU Kitsune, the SuSFS edition.** Same code as `main`; builds the Kitsune app by default and carries SuSFS experiments before they are proven. See `docs/BRANCHES.md`.
+
 <div align="center">
 
 **English** · [Español](README.es.md) · [日本語](README.ja.md)

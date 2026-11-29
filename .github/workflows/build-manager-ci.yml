@@ -129,7 +129,7 @@ jobs:
           cp -f ../riscv64-linux-android/release/ksud ../manager/app/src/main/jniLibs/riscv64/libksud.so
 
       - name: Build with Gradle
-        run: ./gradlew clean assembleMochiRelease assembleHoshiRelease assembleKitsuneRelease
+        run: ./gradlew clean assembleKitsuneRelease
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
