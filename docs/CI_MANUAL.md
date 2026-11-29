@@ -17,21 +17,14 @@ started several runs at once for every pull request.
   Profile `samsung` (protections off, or kept with the compatibility layer). Samsung phones on Android 15 with the stock
   GKI kernel, such as the Galaxy A06, cannot load a module, so they need this full-kernel path.
   The Hoshi app also bundles the **Samsung variant** of the loadable module for `android15-6.6` (the A06's KMI): edition marker +
-  KDP/RKP/DEFEX compatibility layer + no live kernel-text patching, the same flags as *Build Samsung LKM*. Every other KMI is bundled
+  KDP/RKP/DEFEX compatibility layer + no live kernel-text patching, the Samsung flags passed to `build-lkm.yml`. Every other KMI is bundled
   plain until its Samsung build has been checked, and the build refuses any bundled module that does not carry the MochiSU certificate.
 
-* **`bakasu-release.yml`** (*MochiSU Release*): publishes one release **per app**. Run it on `main` (MochiSU), `hoshi` (MochiSU Hoshi) or `susfs`
-  (MochiSU Kitsune); the app is picked from the branch (or type `editions`). Type a version such as `v0.1.0-mochi`. It is a **pre-release**
-  by default and the notes say plainly what was tested and on which phone. The Hoshi release bundles the Samsung variant of the
-  `android15-6.6` module; Kitsune is marked "solo pruebas". Each branch has its own concurrency group.
-
-* **`build-a06.yml`** (*MochiSU kernel for Galaxy A06, built in parts*): builds the A06 (A065, Linux 6.6) kernel of branch `a06-kernel` with the MochiSU
-  driver built in. A GitHub runner has 2 cores and the main kernel action alone took 43 minutes, so the build is split: each run is bounded by
-  `build_minutes`, saves Bazel's output folder to the Actions cache when it ends (also when it was cut by the time limit) and the next run restores it
-  and continues. It downloads `prebuilts/` and the missing `external/` projects from the public AOSP manifest `common-android15-6.6` every time (the tree asks for
-  clang r510928, which it provides). The finished run refuses to publish an image that does not contain the pinned MochiSU certificate and uploads
-  `a06-kernel-dist` (Image.gz, Image, modules, BUILD-INFO). With `stock_boot_url` (your own stock boot.img) it also repacks it into `boot_new.img` / `boot_new.tar`.
-  Nothing is flashed by the workflow. The image it produced was flashed by hand with Odin on a Galaxy A06 (`SM-A065M`, `A065MUBUBCZD2`) and booted with working root.
+* **`release.yml`** (*MochiSU Release*): publishes one release **per app**. Run it on `main` (MochiSU), `hoshi` (MochiSU Hoshi) or `susfs`
+  (MochiSU Kitsune); the app is picked from the branch (or type `editions`). Type the tag `v<VERSION>-<edition>` (for example `v0.2.1-mochi`):
+  the number must equal the `VERSION` file at the repository root, which is where the app, `ksud` and the kernel driver read their version from, and the
+  run stops if they differ. The release is final by default; tick `prerelease` for an app you have not tried on a phone. The notes come from
+  `.github/release-notes/<edition>.md`. The Hoshi release bundles the Samsung variant of the `android15-6.6` module. Each branch has its own concurrency group.
 
 * **`build-poco-f1.yml`** (*MochiSU kernel for Poco F1*): one job, no inputs to fill in. Builds the Poco F1 kernel on LineageOS 22.2 (4.9,
   legacy driver, manual hooks) and packs the AnyKernel3 zip. The apps come from the other workflows.
@@ -48,7 +41,7 @@ Rules of thumb while the limit applies:
 
 * One run at a time, wait at least 10 minutes between runs.
 * Use `Kernel build scripts` (one small job) before a kernel build, not instead of looking at the code.
-* A release is `bakasu-release` with the version typed in (no tag push). Keep `prerelease` ticked until a phone test passed.
+* A release is `release.yml` with the version typed in (no tag push). Keep `prerelease` ticked until a phone test passed.
 * Kernel and LKM builds are the expensive ones. Build one device or one KMI at a time.
 * The signing key and passwords belong in repository **Secrets**, never in the repository.
 

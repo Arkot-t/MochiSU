@@ -52,7 +52,7 @@ jobs:
         EXPECTED_MANAGER_HASH: ${{ inputs.expected_manager_hash }}
         EXTRA_MAKE_ARGS: ${{ inputs.extra_make_args }}
       run: |
-        git config --global --add safe.directory /__w/KernelSU-Next/KernelSU-Next
+        git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
         cd kernel
 

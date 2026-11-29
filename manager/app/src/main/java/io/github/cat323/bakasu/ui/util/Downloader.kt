@@ -73,9 +73,11 @@ fun checkNewVersion(preferSpoofed: Boolean? = null): LatestVersionInfo {
     // Updates only come from the configured repository ("" = updater off): stock KernelSU-Next releases are
     // signed with another key and could never be installed over this app anyway.
     if (BuildConfig.UPDATE_REPO.isBlank()) return LatestVersionInfo()
-    val url = "https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases/latest"
-    // default null value if failed
+    // Each app is released on its own (v0.2.1-mochi, v0.2.1-hoshi, v0.2.1-kitsune), so "releases/latest" would only
+    // ever be one of them. Read the recent releases, newest first, and take the first one that carries this app's APK.
+    val url = "https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases?per_page=15"
     val defaultValue = LatestVersionInfo()
+    val wantedEdition = if (BuildConfig.EDITION == "mochi") "" else BuildConfig.EDITION
     runCatching {
         ksuApp.okhttpClient.newCall(okhttp3.Request.Builder().url(url).build()).execute()
             .use { response ->
@@ -83,47 +85,54 @@ fun checkNewVersion(preferSpoofed: Boolean? = null): LatestVersionInfo {
                     return defaultValue
                 }
                 val body = response.body?.string() ?: return defaultValue
-                val json = org.json.JSONObject(body)
-                val changelog = json.optString("body")
-                val versionTag = json.optString("tag_name", "")
+                val releases = org.json.JSONArray(body)
 
-                val assets = json.optJSONArray("assets") ?: return defaultValue
+                for (r in 0 until releases.length()) {
+                    val json = releases.getJSONObject(r)
+                    if (json.optBoolean("draft") || json.optBoolean("prerelease")) continue
+                    val changelog = json.optString("body")
+                    // "v0.2.1-hoshi" -> "v0.2.1": the edition suffix is only there to keep the three tags apart
+                    val rawTag = json.optString("tag_name", "")
+                    val versionTag = Regex("""^v?\d+(\.\d+)*""").find(rawTag)?.value?.let { if (it.startsWith("v")) it else "v$it" } ?: rawTag
 
-                // (versionCode, downloadUrl)
-                val mainApk = mutableListOf<Pair<Int, String>>()
-                val spoofedApk = mutableListOf<Pair<Int, String>>()
+                    val assets = json.optJSONArray("assets") ?: continue
 
-                for (i in 0 until assets.length()) {
-                    val asset = assets.getJSONObject(i)
-                    val name = asset.getString("name")
-                    val matchResult = APK_VERSION_REGEX.find(name) ?: continue
-                    if (matchResult.groupValues[1].removeSuffix("_").lowercase() != (if (BuildConfig.EDITION == "mochi") "" else BuildConfig.EDITION)) continue
-                    val versionCode = matchResult.groupValues[3].toIntOrNull() ?: continue
-                    val apkInfo = versionCode to asset.getString("browser_download_url")
+                    // (versionCode, downloadUrl)
+                    val mainApk = mutableListOf<Pair<Int, String>>()
+                    val spoofedApk = mutableListOf<Pair<Int, String>>()
 
-                    if (name.contains("spoofed", ignoreCase = true)) {
-                        spoofedApk.add(apkInfo)
-                    } else {
-                        mainApk.add(apkInfo)
+                    for (i in 0 until assets.length()) {
+                        val asset = assets.getJSONObject(i)
+                        val name = asset.getString("name")
+                        val matchResult = APK_VERSION_REGEX.find(name) ?: continue
+                        if (matchResult.groupValues[1].removeSuffix("_").lowercase() != wantedEdition) continue
+                        val versionCode = matchResult.groupValues[3].toIntOrNull() ?: continue
+                        val apkInfo = versionCode to asset.getString("browser_download_url")
+
+                        if (name.contains("spoofed", ignoreCase = true)) {
+                            spoofedApk.add(apkInfo)
+                        } else {
+                            mainApk.add(apkInfo)
+                        }
                     }
-                }
 
-                val newestMain = mainApk.maxByOrNull { it.first }
-                val newestSpoofed = spoofedApk.maxByOrNull { it.first }
-                val selectedApk = if (preferSpoofed == true) {
-                    newestSpoofed ?: newestMain
-                } else {
-                    newestMain ?: newestSpoofed
-                }
+                    val newestMain = mainApk.maxByOrNull { it.first }
+                    val newestSpoofed = spoofedApk.maxByOrNull { it.first }
+                    val selectedApk = if (preferSpoofed == true) {
+                        newestSpoofed ?: newestMain
+                    } else {
+                        newestMain ?: newestSpoofed
+                    }
 
-                if (selectedApk != null) {
-                    return LatestVersionInfo(
-                        versionCode = selectedApk.first,
-                        downloadUrl = selectedApk.second,
-                        changelog = changelog,
-                        versionTag = versionTag,
-                        hasSpoofed = newestSpoofed != null,
-                    )
+                    if (selectedApk != null) {
+                        return LatestVersionInfo(
+                            versionCode = selectedApk.first,
+                            downloadUrl = selectedApk.second,
+                            changelog = changelog,
+                            versionTag = versionTag,
+                            hasSpoofed = newestSpoofed != null,
+                        )
+                    }
                 }
             }
     }

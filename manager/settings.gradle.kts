@@ -17,5 +17,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "BakaSU-Next"
+rootProject.name = "MochiSU"
 include(":app")
