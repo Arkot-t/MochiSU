@@ -3,12 +3,12 @@ set -eu
 
 # BakaSU (KernelSU-Next based) kernel driver setup.
 # Usage from your kernel source root:
-#   curl -LSs "https://raw.githubusercontent.com/Cat-323/BakaSU-Next/main/kernel/setup.sh" | bash -
-#   curl -LSs "https://raw.githubusercontent.com/Cat-323/BakaSU-Next/main/kernel/setup.sh" | bash -s <commit-or-tag>
+#   curl -LSs "https://raw.githubusercontent.com/Arkot-t/MochiSU/main/kernel/setup.sh" | bash -
+#   curl -LSs "https://raw.githubusercontent.com/Arkot-t/MochiSU/main/kernel/setup.sh" | bash -s <commit-or-tag>
 
 GKI_ROOT=$(pwd)
-OWNER="${BAKASU_OWNER:-cat-323}"
-REPO_NAME="${BAKASU_REPO:-BakaSU-Next}"
+OWNER="${BAKASU_OWNER:-Arkot-t}"
+REPO_NAME="${BAKASU_REPO:-MochiSU}"
 # Local checkout directory inside the kernel tree
 REPO="BakaSU"
 
