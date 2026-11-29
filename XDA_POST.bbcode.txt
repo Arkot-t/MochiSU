@@ -57,6 +57,14 @@ Not included: SUSFS.
 [/LIST]
 The starting kernel tree had been prepared by another developer whose repository was deleted and could not be found; see ORIGINAL_DEV_NOTICE.md. If that is you, please contact me and I will credit you.
 
+[SIZE=4][B]Other A06 kernels and thanks[/B][/SIZE]
+Not the only kernel for this phone, and I did not build on anyone else's work unless credited above:
+[LIST]
+[*]physwizz: A065F kernels for Android 14 (MT6768), shared on his Telegram channel and XDA. Different build, no MochiSU driver. Thanks for the groundwork on Samsung MediaTek kernels.
+[*]The unofficial LineageOS 22.1 thread for SM-A065F on XDA, for anyone who wants a custom ROM instead.
+[/LIST]
+[I will add other developers here as I confirm their names and links.]
+
 [SIZE=4][B]Disclaimer[/B][/SIZE]
 Flashing a custom kernel can brick or bootloop your phone, trip Knox and void the warranty. I am not responsible for anything that happens to your device.
 

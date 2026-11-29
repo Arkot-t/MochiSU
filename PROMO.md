@@ -25,3 +25,12 @@ Keep the honest line in every post: **tested on one phone only (SM-A065M, A065MU
 - Do not say "works on all A06" or "stable": only one model/firmware was tested.
 - Do not say it includes SUSFS or hiding: it does not.
 - Do not call it Samsung's or MediaTek's work beyond the credits: the driver and integration are MochiSU's.
+
+## XDA thread title ideas (pick one)
+
+1. `[KERNEL][ROOT][SM-A065M][Android 15] MochiSU Hoshi - KernelSU-based root built into the kernel [EXPERIMENTAL]`
+2. `[KERNEL][SM-A065M] MochiSU Hoshi 0.2.1 - Linux 6.6.56, root without modules`
+3. `[KERNEL][A06] MochiSU Hoshi - built-in root driver for Galaxy A06 4G (MT6768)`
+
+Put the model and `[EXPERIMENTAL]` in the title: XDA readers search by model, and it avoids "it didn't work on my A065F" posts.
+Check the thread rules and the right sub-forum for your exact model (A06 4G subforum, or Galaxy A series) before posting.
