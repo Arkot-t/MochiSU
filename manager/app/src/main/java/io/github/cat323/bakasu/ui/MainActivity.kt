@@ -20,6 +20,7 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -86,6 +87,10 @@ data class ScrollState(
 
 val LocalScrollState = compositionLocalOf<ScrollState?> { null }
 val LocalNavBarEnabled = compositionLocalOf<State<Boolean>?> { null }
+
+// Screen changes: strong ease-out, under 250 ms (a tab switch happens many times a day, it must not feel slow).
+private const val NAV_MS = 240
+private val NavEaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
 
 @Composable
 fun rememberScrollConnection(
@@ -449,14 +454,14 @@ class MainActivity : FragmentActivity() {
                                                     // Bottom bar → bottom bar: slide based on index direction
                                                     targetIndex != -1 && initialIndex != -1 -> {
                                                         val offsetSign = (if (targetIndex > initialIndex) 1 else -1) * animationDirection
-                                                        slideInHorizontally(initialOffsetX = { it * offsetSign }, animationSpec = tween(300))
+                                                        slideInHorizontally(initialOffsetX = { it * offsetSign }, animationSpec = tween(NAV_MS, easing = NavEaseOut))
                                                     }
                                                     // Detail page → bottom bar: slide in from left
                                                     targetRoute in bottomBarRoutes && initialRoute !in bottomBarRoutes -> {
-                                                        slideInHorizontally(initialOffsetX = { -it * animationDirection }, animationSpec = tween(300))
+                                                        slideInHorizontally(initialOffsetX = { -it * animationDirection }, animationSpec = tween(NAV_MS, easing = NavEaseOut))
                                                     }
                                                     // Bottom bar → detail page: slide in from right
-                                                    else -> slideInHorizontally(initialOffsetX = { it * animationDirection }, animationSpec = tween(300))
+                                                    else -> slideInHorizontally(initialOffsetX = { it * animationDirection }, animationSpec = tween(NAV_MS, easing = NavEaseOut))
                                                 }
                                             }
 
@@ -471,14 +476,14 @@ class MainActivity : FragmentActivity() {
                                                     // Bottom bar → bottom bar: slide out opposite direction
                                                     targetIndex != -1 && initialIndex != -1 -> {
                                                         val offsetSign = (if (targetIndex > initialIndex) -1 else 1) * animationDirection
-                                                        slideOutHorizontally(targetOffsetX = { it * offsetSign }, animationSpec = tween(300))
+                                                        slideOutHorizontally(targetOffsetX = { it * offsetSign }, animationSpec = tween(NAV_MS, easing = NavEaseOut))
                                                     }
                                                     // Bottom bar → detail page: slide out to left
                                                     initialRoute in bottomBarRoutes && targetRoute !in bottomBarRoutes -> {
-                                                        slideOutHorizontally(targetOffsetX = { -it * animationDirection }, animationSpec = tween(300))
+                                                        slideOutHorizontally(targetOffsetX = { -it * animationDirection }, animationSpec = tween(NAV_MS, easing = NavEaseOut))
                                                     }
                                                     // Default
-                                                    else -> slideOutHorizontally(targetOffsetX = { -it * animationDirection }, animationSpec = tween(300))
+                                                    else -> slideOutHorizontally(targetOffsetX = { -it * animationDirection }, animationSpec = tween(NAV_MS, easing = NavEaseOut))
                                                 }
                                             }
 
@@ -493,13 +498,13 @@ class MainActivity : FragmentActivity() {
                                                     // Bottom bar → bottom bar pop: mirror of exit
                                                     targetIndex != -1 && initialIndex != -1 -> {
                                                         val offsetSign = (if (targetIndex > initialIndex) 1 else -1) * animationDirection
-                                                        slideInHorizontally(initialOffsetX = { it * offsetSign }, animationSpec = tween(300))
+                                                        slideInHorizontally(initialOffsetX = { it * offsetSign }, animationSpec = tween(NAV_MS, easing = NavEaseOut))
                                                     }
                                                     // Returning from detail → bottom bar: slide in from left
                                                     targetRoute in bottomBarRoutes -> {
-                                                        slideInHorizontally(initialOffsetX = { -it * animationDirection }, animationSpec = tween(300))
+                                                        slideInHorizontally(initialOffsetX = { -it * animationDirection }, animationSpec = tween(NAV_MS, easing = NavEaseOut))
                                                     }
-                                                    else -> slideInHorizontally(initialOffsetX = { -it * animationDirection }, animationSpec = tween(300))
+                                                    else -> slideInHorizontally(initialOffsetX = { -it * animationDirection }, animationSpec = tween(NAV_MS, easing = NavEaseOut))
                                                 }
                                             }
 
@@ -514,13 +519,13 @@ class MainActivity : FragmentActivity() {
                                                     // Bottom bar → bottom bar pop
                                                     targetIndex != -1 && initialIndex != -1 -> {
                                                         val offsetSign = (if (targetIndex > initialIndex) -1 else 1) * animationDirection
-                                                        slideOutHorizontally(targetOffsetX = { it * offsetSign }, animationSpec = tween(300))
+                                                        slideOutHorizontally(targetOffsetX = { it * offsetSign }, animationSpec = tween(NAV_MS, easing = NavEaseOut))
                                                     }
                                                     // Detail page closing: slide out to right
                                                     initialRoute !in bottomBarRoutes -> {
-                                                        slideOutHorizontally(targetOffsetX = { it * animationDirection }, animationSpec = tween(300))
+                                                        slideOutHorizontally(targetOffsetX = { it * animationDirection }, animationSpec = tween(NAV_MS, easing = NavEaseOut))
                                                     }
-                                                    else -> slideOutHorizontally(targetOffsetX = { it * animationDirection }, animationSpec = tween(300))
+                                                    else -> slideOutHorizontally(targetOffsetX = { it * animationDirection }, animationSpec = tween(NAV_MS, easing = NavEaseOut))
                                                 }
                                             }
                                         }

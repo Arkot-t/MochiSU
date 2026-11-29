@@ -1,7 +1,7 @@
 name: MochiSU Release
 
-# Builds the ready-to-install BakaSU manager APK (ksud bundled, signed with the
-# BakaSU release key and checked against kernel/Kbuild), plus ksud, the LKMs and
+# Builds the ready-to-install MochiSU manager APK (ksud bundled, signed with the
+# MochiSU release key and checked against kernel/Kbuild), plus ksud, the LKMs and
 # AnyKernel3 zips, and publishes them as a GitHub release. The in-app updater
 # reads the latest release of this repository.
 #
@@ -17,10 +17,10 @@ on:
         required: true
         type: string
       prerelease:
-        description: "Mark the release as a pre-release (keep it ticked until a phone test passed)"
+        description: "Mark the release as a pre-release (tick it for an edition you have not tried on a phone)"
         required: false
         type: boolean
-        default: true
+        default: false
       editions:
         description: "App(s) to build, space separated: mochi | hoshi | kitsune. Empty = by branch: main -> mochi, hoshi -> hoshi, susfs -> kitsune"
         required: false
@@ -37,7 +37,7 @@ permissions:
 
 # One release per branch at a time (the three editions are released from three branches)
 concurrency:
-  group: bakasu-release-${{ github.ref_name }}
+  group: release-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -108,6 +108,13 @@ jobs:
           if [ "$EVENT" = "workflow_dispatch" ]; then VERSION="$INPUT_VERSION"; else VERSION="$REF_NAME"; fi
           if ! [[ "$VERSION" =~ ^v[0-9]+(\.[0-9]+){0,3}([-+][0-9A-Za-z.-]+)?$ ]]; then
             echo "::error::'$VERSION' is not a valid version tag (expected something like v1.0.0)"
+            exit 1
+          fi
+          # The number the app, ksud and the kernel report comes from the VERSION file: the tag has to match it
+          NUM="${VERSION#v}"; NUM="${NUM%%-*}"
+          FILE="$(tr -d '[:space:]' < VERSION)"
+          if [ "$NUM" != "$FILE" ]; then
+            echo "::error::Tag $VERSION says $NUM but the VERSION file says $FILE. Change VERSION (and commit it) or use the tag v$FILE-<edition>."
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
@@ -229,17 +236,18 @@ jobs:
           VERSION: ${{ needs.prepare.outputs.version }}
           EXTRA: ${{ inputs.notes }}
         run: |
-          title="MochiSU $VERSION"
+          NUM="${VERSION#v}"; NUM="${NUM%%-*}"
+          title="MochiSU $NUM"
           case "$EDITIONS" in
             mochi)   tpl=mochi ;;
-            hoshi)   tpl=hoshi;   title="MochiSU Hoshi $VERSION" ;;
-            kitsune) tpl=kitsune; title="MochiSU Kitsune $VERSION (testing only)" ;;
+            hoshi)   tpl=hoshi;   title="MochiSU Hoshi $NUM" ;;
+            kitsune) tpl=kitsune; title="MochiSU Kitsune $NUM" ;;
             *)       tpl="" ;;
           esac
           {
             if [ -n "$EXTRA" ]; then printf '%s\n\n' "$EXTRA"; fi
             if [ -n "$tpl" ]; then
-              sed "s/<version>/$VERSION/g" "_src/.github/release-notes/$tpl.md"
+              sed -e "s/<version>/$VERSION/g" -e "s/<number>/$NUM/g" "_src/.github/release-notes/$tpl.md"
             else
               echo "> **Pre-release.** Built editions: $EDITIONS. No phone test recorded for this combination."
             fi
@@ -253,7 +261,6 @@ jobs:
           tag_name: ${{ needs.prepare.outputs.version }}
           name: ${{ env.RELEASE_TITLE }}
           prerelease: ${{ inputs.prerelease == true }}
-          generate_release_notes: true
           body_path: release-notes.md
           files: |
             manager/*.apk

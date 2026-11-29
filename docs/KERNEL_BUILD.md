@@ -164,8 +164,7 @@ larger than your stock one.
 * Galaxy S23 tree (5.15, GKI era, current driver): the Samsung profile turns the protections off and the driver compiles with the
   pinned signature; **also with the protections kept** and the compatibility layer on (KDP, RKP, DEFEX, no-patch-text). That second
   path found two compile problems (a type that 5.15 names differently, and a guard that refused to build) and both are fixed.
-* Galaxy A06 tree (6.6.56, Kleaf): the driver compiles with the Samsung profile, and **the whole kernel was built in GitHub Actions** (`build-a06.yml`, in two parts:
-  the first reached 555 of 584 Bazel actions in 50 minutes and cached its output, the second finished in 14 minutes; run 46201761682, tree commit `d24943e43`). The toolchain
+* Galaxy A06 tree (6.6.56, Kleaf): the driver compiles with the Samsung profile, and **the whole kernel was built in GitHub Actions** (Bazel/Kleaf, in two runs of about an hour because a runner has 2 cores; the workflow is not part of this repository, since it needs the vendor kernel tree). The toolchain
   folders (`prebuilts/`, `external/`) came from the public AOSP manifest `common-android15-6.6`, including the `clang r510928` the tree asks for. The result
   (`Image.gz` 14.5 MB, `Image` 41.4 MB, 927 modules) contains the pinned MochiSU certificate and the KernelSU strings, and reports
   `6.6.56-android15-8-gd24943e43e9c-<suffix>`. (The kernel name suffix is `-Hoshi` from the next build on; images built before that carry another suffix.) **It was then booted on the phone, see "Tested on a phone" below.** It was not compared byte for byte with Samsung's own build of firmware `A065MUBUBCZD2`.
@@ -201,7 +200,7 @@ Results below are what the maintainer reported seeing on their own phones.
 * Not checked: how long it stays stable, installing modules, granting root to other apps, and the in-app *Superusers* counter after
   the first grant.
 
-**Galaxy A06 4G (`SM-A065M`, firmware `A065MUBUBCZD2`)**, full kernel built by `build-a06.yml` (run 46201761682, tree commit `d24943e43`), the stock
+**Galaxy A06 4G (`SM-A065M`, firmware `A065MUBUBCZD2`)**, full kernel built with Kleaf from the vendor tree, the stock
 `boot.img` repacked with `scripts/kernel-build/repack_boot.py` (header v4, gzip kernel, Samsung marker and AVB footer kept) and flashed with Odin
 (AP slot). Bootloader unlocked.
 * Booted on the first try: no boot loop, no AVB/vbmeta error, no Odin warning.

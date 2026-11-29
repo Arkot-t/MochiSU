@@ -1,61 +1,49 @@
-# 🌟 MochiSU Hoshi <version> · Samsung edition
+# 🌟 MochiSU Hoshi <number> · Samsung edition
 
-**The Samsung edition of MochiSU.** Same code as Mochi, plus the Samsung layer (KDP / RKP / DEFEX) and a night-sky look. Pre-release.
+The Samsung edition of MochiSU: the same app plus the Samsung layer (KDP / RKP / DEFEX) and a night-sky look.
 
-## ✅ Tested on real Samsung phones
+## Tested
 
 | Phone | Setup | Result |
 | --- | --- | --- |
-| **Galaxy A06 4G** (`SM-A065M`, firmware `A065MUBUBCZD2`, `android15-6.6.56`) | **full kernel**, built from the source Samsung publishes with the public AOSP toolchain, repacked into the stock `boot.img`, flashed with Odin | Boots first time, no boot loop, no AVB errors. App says **Working** with `MochiSU release key ✓`, real root (`uid=0`), modules load and run, Wi-Fi, camera and hardware normal with the stock vendor modules. Persistent. |
-| **Galaxy A56** (`android15-6.6`) | the Samsung-variant module loaded **in RAM** (nothing written to boot) | App recognises it and shows *Hoshi edition (Samsung)*, modules start, even after a soft reboot. Temporary: a full reboot removes it. |
+| Galaxy A06 4G (`SM-A065M`, `android15-6.6.56`) | **full kernel** flashed with Odin | boots, **Working**, root, modules load, Wi-Fi and camera normal |
+| Galaxy A56 (`android15-6.6`) | Samsung-variant module loaded in RAM | **Working**, modules run (temporary: gone after a reboot) |
 
-One device of each kind, tested by the maintainer. The details, and what was **not** checked, are in the README's status table.
+The <number> apps were installed and worked on the maintainer's phones. MochiSU does **not** hide root from other apps.
 
-> ℹ️ The phone tests above were made on earlier builds of the same code. The exact files attached here have not each been installed on a phone yet.
+> **On a Samsung use the full kernel or the Hoshi module.** The generic `android15-6.6` module rebooted the Galaxy A56, so in this release that module is the Samsung variant. The modules for other kernel versions are generic and have not been tried on a Samsung phone, where RKP may reboot it.
 
-> ⚠️ **Use the Hoshi module on Samsung.** The generic (non-Samsung) `android15-6.6` module **rebooted the Galaxy A56** when loaded. In this release the `android15-6.6` module is the Samsung variant; the modules for the other kernels are generic and have **not** been tried on a Samsung phone, where RKP may reboot it. On a Samsung the proven route is a **full kernel**.
->
-> 🧪 Not measured: what KDP / RKP / DEFEX change in practice, and long-term stability. **MochiSU does not hide root.**
+## Install
 
-## 📦 What is in this release
+1. Install **`MochiSU_Hoshi_<version>_*-release.apk`**. (The `spoofed` file is the same app under a random package name, for apps that look for root managers by package name. Most people do not need it.)
+2. The app only works with a kernel or module built from this project, because the kernel trusts one signing key:
+
+| Your phone | What to use |
+| --- | --- |
+| Android 12+ with a GKI kernel | the `*_kernelsu.ko` for your kernel in the files below. In the app, open **Install**, patch your `boot.img` / `init_boot.img` and flash it |
+| Older or non-GKI kernel | a full kernel with the MochiSU driver, see `docs/KERNEL_BUILD.md` |
+
+3. Reboot and open the app. It should say **Working** and **MochiSU release key ✓**.
+
+> Keep a copy of your stock `boot` / `init_boot` image and know how to restore it before you flash anything.
+
+### Full kernel on a Samsung
+
+1. Build the kernel with the MochiSU driver (see `docs/KERNEL_BUILD.md`).
+2. Put it into **your own** stock `boot.img` with `scripts/kernel-build/repack_boot.py --boot stock_boot.img --kernel Image.gz --out boot_new.img --tar boot_new.tar`. It keeps the Samsung marker and the AVB footer.
+3. Download mode, Odin, `boot_new.tar` in **AP**, Start. The bootloader must be unlocked. Keep the stock `boot.img` as a tar to flash back.
+
+## Files
 
 | File | What it is |
 | --- | --- |
 | `MochiSU_Hoshi_<version>_*-release.apk` | the app |
-| `…-spoofed-…apk` | the same app with a random package name |
-| `*_kernelsu.ko` | loadable kernel module, one per Android kernel (KMI) |
-| `*_susfs_guard_lkm.ko` | the SuSFS guard module, loaded from the app's Settings |
-| `ksud-*` | the command-line tool, for developers (it is already inside the APK) |
-| `SHA256SUMS.txt` | checksums |
+| `…spoofed….apk` | the same app with a random package name |
+| `*_kernelsu.ko` | loadable module, one per Android kernel version |
+| `*_susfs_guard_lkm.ko` | SuSFS guard module (loaded from the app's Settings) |
+| `ksud-*` | the command-line tool (already inside the app) |
+| `SHA256SUMS.txt` | checksums: `sha256sum -c SHA256SUMS.txt --ignore-missing` |
 
-## 🛠️ Flash a full kernel on a Samsung (what worked on the A06)
+Source code: https://github.com/Arkot-t/MochiSU
 
-1. Build the kernel with the workflow (see `build-a06.yml` and docs/KERNEL_BUILD.md). Use **your own** stock `boot.img` for your exact firmware.
-2. Repack it: `scripts/kernel-build/repack_boot.py --boot stock_boot.img --kernel Image.gz --out boot_new.img --tar boot_new.tar`. It keeps the Samsung marker and the AVB footer.
-3. Put the phone in Download mode, open Odin, put `boot_new.tar` in **AP** and press Start. The bootloader must be unlocked.
-4. Keep the stock `boot.img` as a tar so you can flash it back if something goes wrong.
-
-## 📥 Install
-
-1. **Install the app.** Pick the `MochiSU_Hoshi_<version>_*-release.apk` file below. (The `…-spoofed-…` one is the same app with a random package name, for apps that look for root managers by package. Most people do not need it.)
-2. **Install the kernel part.** The kernel only accepts the MochiSU signature, so the app needs a kernel or module built from this project:
-
-| Your phone | What to flash |
-| --- | --- |
-| GKI 5.10+ (most Android 12+ phones) | the matching `*_kernelsu.ko` from the assets, via the app's install screen, patching your `boot.img` / `init_boot.img` |
-| Samsung with a stock GKI kernel | a **full kernel**. See docs/KERNEL_BUILD.md and `build-a06.yml` as a worked example |
-| Non-GKI / older (4.4 to 5.4) | a full kernel with the legacy driver (`build-mochisu.yml`, `build-poco-f1.yml`) |
-
-3. Reboot and open the app. It should say **Working** and **MochiSU release key ✓**.
-
-> 💾 **Keep a copy of your stock `boot` / `init_boot` image** and know how to restore it (Odin, fastboot or recovery) before you flash anything. A wrong kernel can boot-loop a phone. No warranty.
-
-## 🔐 Verify your download
-
-```sh
-sha256sum -c SHA256SUMS.txt --ignore-missing
-```
-
-All APKs are signed with the same key, certificate SHA-256 `89ddfd2882cd972f4dcc0e2296b0fa5116c0897ce2214d33de58df8299e42f07`. The kernel trusts only that certificate.
-
-<sub>Built on [KernelSU Next](https://github.com/KernelSU-Next/KernelSU-Next) (GPL-2.0). Source for this release: the tag of this repository. · (=^･ω･^=)</sub>
+All apps are signed with the same key (certificate SHA-256 `89ddfd2882cd972f4dcc0e2296b0fa5116c0897ce2214d33de58df8299e42f07`). Built on [KernelSU Next](https://github.com/KernelSU-Next/KernelSU-Next) (GPL).

@@ -173,6 +173,11 @@ ifneq ($(GIT_ROOT),$(KERNEL_GIT_ROOT))
 $(shell cd $(GIT_ROOT) && [ -f .git/shallow ] && $(LPATH) git fetch --unshallow 2>/dev/null || true)
 KSU_GIT_VERSION := $(shell cd $(GIT_ROOT) && $(LPATH) git rev-list --count HEAD 2>/dev/null)
 KSU_GIT_TAG := $(shell cd $(GIT_ROOT) && $(LPATH) git describe --tags --abbrev=0 2>/dev/null)
+# MochiSU: the release number lives in the VERSION file at the repository root, so the kernel reports the same number as the app
+KSU_MOCHISU_VERSION := $(strip $(shell cat $(GIT_ROOT)/VERSION 2>/dev/null))
+ifneq ($(KSU_MOCHISU_VERSION),)
+KSU_GIT_TAG := v$(KSU_MOCHISU_VERSION)
+endif
 KSU_GIT_VERSION_VALID := 1
 $(info -- KernelSU-Next Git repo detected at: $(GIT_ROOT))
 endif
@@ -201,29 +206,34 @@ ccflags-y += -DKSU_VERSION_TAG=\"$(KSU_VERSION_TAG)\"
 else
 $(warning "KSU_VERSION_TAG not defined! It is better to make KernelSU-Next a git submodule!")
 KSU_VERSION_TAG_FALLBACK := v0.0.1
+# Without a usable git checkout, read the release number straight from the VERSION file next to the driver folder
+KSU_MOCHISU_VERSION_FILE := $(strip $(shell cat $(MDIR)../VERSION 2>/dev/null))
+ifneq ($(KSU_MOCHISU_VERSION_FILE),)
+KSU_VERSION_TAG_FALLBACK := v$(KSU_MOCHISU_VERSION_FILE)
+endif
 $(info -- KernelSU-Next tag fallback: $(KSU_VERSION_TAG_FALLBACK))
 ccflags-y += -DKSU_VERSION_TAG=\"$(KSU_VERSION_TAG_FALLBACK)\"
 endif
 
-# Samsung kernels (ported from the previous BakaSU tree)
+# Samsung kernels (ported from the earlier Samsung work)
 # KDP/RKP/UH protect struct cred and will panic as soon as root is granted.
 ifeq ($(shell grep -q "CONFIG_KDP_CRED" $(srctree)/kernel/cred.c 2>/dev/null; echo $$?),0)
-$(info -- BakaSU/samsung: CONFIG_KDP_CRED found)
+$(info -- MochiSU/samsung: CONFIG_KDP_CRED found)
 ccflags-y += -DSAMSUNG_UH_DRIVER_EXIST
 endif
 
 ifeq ($(shell grep -q "SEC_SELINUX_PORTING_COMMON" $(srctree)/security/selinux/avc.c 2>/dev/null; echo $$?),0)
-$(info -- BakaSU/samsung: SEC_SELINUX_PORTING_COMMON found)
+$(info -- MochiSU/samsung: SEC_SELINUX_PORTING_COMMON found)
 ccflags-y += -DSAMSUNG_SELINUX_PORTING
 endif
 
 KSU_NEW_DCACHE_FLUSH := $(shell grep -q __flush_dcache_area $(srctree)/arch/arm64/include/asm/cacheflush.h ; echo $$?)
 $(info -- KernelSU-Next new DCACHE flush: $(KSU_NEW_DCACHE_FLUSH))
 
-# BakaSU custom manager signature.
-# Only a manager APK signed with the BakaSU release key is accepted, so the
+# MochiSU custom manager signature.
+# Only a manager APK signed with the MochiSU release key is accepted, so the
 # stock KernelSU-Next manager (or anyone else's build) cannot take over root.
-# Regenerate with scripts/bakasu-keygen.sh if you rotate the signing key.
+# Regenerate with scripts/mochisu-keygen.sh if you rotate the signing key.
 ifndef KSU_NEXT_MANAGER_SIZE
 KSU_NEXT_MANAGER_SIZE := 0x4fe
 endif

@@ -5,9 +5,9 @@
 # kernel/Kbuild). This script creates that key, or reads an existing one, and
 # writes the matching values into kernel/Kbuild so kernel and manager agree.
 #
-#   scripts/bakasu-keygen.sh new  [keystore.jks] [alias]   # create a new key
-#   scripts/bakasu-keygen.sh show <keystore.jks> [alias]   # print values of an existing key
-#   scripts/bakasu-keygen.sh apply <keystore.jks> [alias]  # write an existing key into kernel/Kbuild
+#   scripts/mochisu-keygen.sh new  [keystore.jks] [alias]   # create a new key
+#   scripts/mochisu-keygen.sh show <keystore.jks> [alias]   # print values of an existing key
+#   scripts/mochisu-keygen.sh apply <keystore.jks> [alias]  # write an existing key into kernel/Kbuild
 #
 # Passwords are read from $KEYSTORE_PASSWORD or asked interactively.
 # NEVER commit the .jks file or its password. Store them as GitHub secrets:
@@ -62,7 +62,7 @@ print_values() {
 cmd="${1:-}"
 case "$cmd" in
     new)
-        KS="${2:-bakasu-release.jks}"
+        KS="${2:-mochisu-release.jks}"
         ALIAS="${3:-bakasu}"
         [ -e "$KS" ] && die "$KS already exists, refusing to overwrite"
         ask_password

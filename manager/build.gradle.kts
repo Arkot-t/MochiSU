@@ -57,6 +57,13 @@ fun getVersionCode(): Int {
 }
 
 fun getVersionName(): String {
+    // MochiSU: the release number lives in the VERSION file at the repository root
+    // (the release workflow refuses a tag that does not match it). Fall back to git only without it.
+    val versionFile = rootProject.file("../VERSION")
+    if (versionFile.exists()) {
+        val v = versionFile.readText().trim()
+        if (v.isNotEmpty()) return v
+    }
     return getGitDescribe()
 }
 

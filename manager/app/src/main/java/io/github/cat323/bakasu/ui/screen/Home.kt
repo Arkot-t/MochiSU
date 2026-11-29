@@ -7,6 +7,7 @@ import android.system.Os
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
@@ -472,14 +473,14 @@ internal fun HeroStatusCard(
                         }
 
                         if (working) {
-                            val tag = if (!versionTag.isNullOrEmpty()) versionTag else "v0.0.0"
+                            val tag = "v${BuildConfig.VERSION_NAME}"
                             Text(
                                 text = stringResource(
                                     R.string.home_working_version,
                                     tag,
                                     "${ksuVersion ?: 0}-${uapiVersion ?: 0}"
                                 ),
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                 color = contentColor.copy(alpha = 0.85f)
                             )
                             Spacer(Modifier.height(4.dp))
@@ -1119,7 +1120,7 @@ private fun InfoCard(autoExpand: Boolean = false) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 val rotationAngle by animateFloatAsState(
                     targetValue = if (expanded) 180f else 0f,
-                    animationSpec = tween(durationMillis = 300),
+                    animationSpec = tween(durationMillis = 200, easing = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)),
                     label = "infoExpand"
                 )
                 FilledTonalIconButton(
