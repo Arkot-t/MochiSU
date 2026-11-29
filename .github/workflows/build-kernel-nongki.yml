@@ -1,0 +1,104 @@
+name: Build kernel (non-GKI / 4.x)
+
+# Compiler for kernels that are NOT GKI: Linux 4.4 - 4.19 (and 5.4 vendor kernels), the
+# kind LineageOS and most custom ROMs ship for older phones (Poco F1, OnePlus 6/8, Pixel 3...).
+# Uses the legacy driver (kernel-legacy/) with hooks chosen for your kernel, builds the whole
+# kernel, checks that the root hooks really ended up in it, and uploads an AnyKernel3 zip.
+#
+# Run: Actions > Build kernel (non-GKI / 4.x) > Run workflow, fill in your kernel's
+# repository, branch and defconfig. Flash the zip from a custom recovery (TWRP/OrangeFox)
+# AFTER backing up your boot partition; the installer also keeps its own copy in /sdcard.
+#
+# Not verified on a phone. A kernel that compiles can still fail to boot on a given device;
+# keep your stock boot.img and a way to restore it (fastboot flash boot / recovery).
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_repo:
+        description: 'Kernel source repository (owner/repo), e.g. LineageOS/android_kernel_xiaomi_sdm845'
+        required: true
+        type: string
+      kernel_ref:
+        description: 'Branch, tag or commit, e.g. lineage-22.1'
+        required: true
+        type: string
+      defconfig:
+        description: 'Defconfig, e.g. vendor/xiaomi/mi845_defconfig'
+        required: true
+        type: string
+      fragments:
+        description: 'Config fragments (space separated), e.g. vendor/xiaomi/beryllium.config'
+        required: false
+        type: string
+        default: ''
+      devices:
+        description: 'Device codename(s) the zip may be flashed on, comma separated (strongly recommended)'
+        required: false
+        type: string
+        default: ''
+      targets:
+        description: 'Make targets'
+        required: false
+        type: string
+        default: 'Image.gz-dtb'
+      toolchain:
+        description: 'system | clang-r383902 | clang-r416183b | https URL'
+        required: false
+        type: string
+        default: 'system'
+      hook_mode:
+        description: 'auto | syscall-table | manual | kprobes (auto: syscall-table on 4.17+, manual below)'
+        required: false
+        type: choice
+        default: auto
+        options: [auto, syscall-table, manual, kprobes]
+      extra_config:
+        description: 'Extra CONFIG_X=y lines (one per line)'
+        required: false
+        type: string
+        default: ''
+      stock_boot_url:
+        description: 'Optional https link to YOUR stock boot.img: you also get boot_new.img and an Odin boot_new.tar with the new kernel'
+        required: false
+        type: string
+        default: ''
+      stock_boot_sha256:
+        description: 'SHA-256 of that boot.img (optional)'
+        required: false
+        type: string
+        default: ''
+permissions:
+  contents: read
+
+jobs:
+  # What you asked for.
+  custom:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/build-kernel.yml
+    with:
+      kernel_repo: ${{ inputs.kernel_repo }}
+      kernel_ref: ${{ inputs.kernel_ref }}
+      defconfig: ${{ inputs.defconfig }}
+      fragments: ${{ inputs.fragments }}
+      devices: ${{ inputs.devices }}
+      targets: ${{ inputs.targets }}
+      toolchain: ${{ inputs.toolchain }}
+      hook_mode: ${{ inputs.hook_mode }}
+      extra_config: ${{ inputs.extra_config }}
+      stock_boot_url: ${{ inputs.stock_boot_url }}
+      stock_boot_sha256: ${{ inputs.stock_boot_sha256 }}
+      profile: nongki
+      name: MochiSU kernel
+
+  # Proof that the pipeline still produces a complete, verified kernel: Poco F1 on LineageOS 22.2 (4.9, manual hooks). The artifact of this job is a flashable zip.
+  smoke-poco-f1:
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/build-kernel.yml
+    with:
+      kernel_repo: LineageOS/android_kernel_xiaomi_sdm845
+      kernel_ref: lineage-22.2
+      defconfig: vendor/xiaomi/mi845_defconfig
+      fragments: vendor/xiaomi/beryllium.config
+      devices: beryllium
+      name: MochiSU Poco F1 smoke test

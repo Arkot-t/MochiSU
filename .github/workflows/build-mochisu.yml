@@ -1,0 +1,96 @@
+name: MochiSU - APK + kernel for any phone (one run)
+
+# One manual run: the MochiSU app (any phone) and, optionally, a kernel built from source you point it at.
+# Everything is a job of THIS run, because the hosting account is limited to one Actions run per 10 minutes.
+# Samsung phones: use "MochiSU Hoshi" (build-hoshi.yml) instead.
+on:
+  workflow_dispatch:
+    inputs:
+      build_apk:
+        description: 'Build the MochiSU app (signed with the key in the repository Secrets)'
+        required: false
+        type: boolean
+        default: true
+      build_kernel:
+        description: 'Build a kernel zip (fill in the kernel fields below)'
+        required: false
+        type: boolean
+        default: true
+      kernel_repo:
+        description: 'Kernel source (owner/repo), e.g. LineageOS/android_kernel_xiaomi_sdm845. Empty = use the archive URL'
+        required: false
+        type: string
+        default: 'LineageOS/android_kernel_xiaomi_sdm845'
+      kernel_ref:
+        description: 'Branch, tag or commit, e.g. lineage-22.2'
+        required: false
+        type: string
+        default: 'lineage-22.2'
+      kernel_archive_url:
+        description: 'Or an https link to a .tar.gz/.tar.xz/.zip of the kernel source (when it is not on GitHub)'
+        required: false
+        type: string
+        default: ''
+      kernel_subdir:
+        description: 'Folder inside the source that holds the kernel (empty = auto)'
+        required: false
+        type: string
+        default: ''
+      defconfig:
+        description: 'Defconfig, e.g. vendor/xiaomi/mi845_defconfig'
+        required: false
+        type: string
+        default: 'vendor/xiaomi/mi845_defconfig'
+      fragments:
+        description: 'Config fragments (space separated), e.g. vendor/xiaomi/beryllium.config'
+        required: false
+        type: string
+        default: 'vendor/xiaomi/beryllium.config'
+      devices:
+        description: 'Device codename(s) the zip may be flashed on, comma separated'
+        required: false
+        type: string
+        default: 'beryllium'
+      hook_mode:
+        description: 'auto | syscall-table | manual | kprobes (auto: syscall-table on 4.17+, manual below)'
+        required: false
+        type: choice
+        default: auto
+        options: [auto, syscall-table, manual, kprobes]
+      toolchain:
+        description: 'system | clang-r383902 | clang-r416183b | https URL'
+        required: false
+        type: string
+        default: 'system'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-mochisu
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    if: inputs.build_apk
+    uses: ./.github/workflows/build-manager.yml
+    with:
+      desktop_ksud: ${{ format('{0}', 'false') }}
+      editions: ${{ format('{0}', 'mochi') }}
+    secrets: inherit
+
+  kernel:
+    if: inputs.build_kernel
+    uses: ./.github/workflows/build-kernel.yml
+    with:
+      kernel_repo: ${{ inputs.kernel_repo }}
+      kernel_ref: ${{ inputs.kernel_ref }}
+      kernel_archive_url: ${{ inputs.kernel_archive_url }}
+      kernel_subdir: ${{ inputs.kernel_subdir }}
+      defconfig: ${{ inputs.defconfig }}
+      fragments: ${{ inputs.fragments }}
+      devices: ${{ inputs.devices }}
+      hook_mode: ${{ inputs.hook_mode }}
+      toolchain: ${{ inputs.toolchain }}
+      profile: nongki
+      name: MochiSU kernel

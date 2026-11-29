@@ -1,0 +1,37 @@
+name: MochiSU kernel for Poco F1 (LineageOS 22.2, one click)
+
+# One manual run, one job: the kernel of the Poco F1 (beryllium) on LineageOS 22.2 with the MochiSU legacy driver built in
+# (kernel 4.9, manual hooks), packed as an AnyKernel3 zip that backs up your boot partition before flashing.
+# No inputs to fill in. It builds the app-less kernel only; the apps come from the build-mochisu / build-hoshi / build-kitsune
+# workflows (the kernel recognises the app by its certificate, so any of the three works).
+# The hosting account is limited to one Actions run per 10 minutes: this is a single run.
+# NOT tested on a phone: keep your stock boot image (see docs/KERNEL_BUILD.md).
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_ref:
+        description: 'Branch, tag or commit of LineageOS/android_kernel_xiaomi_sdm845'
+        required: false
+        type: string
+        default: 'lineage-22.2'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-poco-f1
+  cancel-in-progress: false
+
+jobs:
+  kernel:
+    uses: ./.github/workflows/build-kernel.yml
+    with:
+      kernel_repo: 'LineageOS/android_kernel_xiaomi_sdm845'
+      kernel_ref: ${{ inputs.kernel_ref }}
+      defconfig: 'vendor/xiaomi/mi845_defconfig'
+      fragments: 'vendor/xiaomi/beryllium.config'
+      devices: 'beryllium'
+      hook_mode: 'auto'
+      toolchain: 'system'
+      profile: 'nongki'
+      name: 'MochiSU kernel Poco F1'

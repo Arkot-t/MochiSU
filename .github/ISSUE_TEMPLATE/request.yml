@@ -1,0 +1,35 @@
+name: Feature request
+description: Suggest something for MochiSU
+title: "[Feature] <short description>"
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea! One idea per request, please. Say which app it is for: MochiSU (any phone), MochiSU Hoshi
+        (Samsung) or both.
+  - type: dropdown
+    id: edition
+    attributes:
+      label: For which app?
+      options:
+        - Both
+        - MochiSU (any phone)
+        - MochiSU Hoshi (Samsung)
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does it solve?
+      placeholder: "I am always frustrated when..."
+  - type: textarea
+    id: solution
+    attributes:
+      label: What would you like to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you have considered

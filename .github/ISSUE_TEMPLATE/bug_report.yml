@@ -1,0 +1,77 @@
+name: Bug report
+description: Something does not work (the app, the kernel, a build)
+labels: [bug]
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping! Most problems are answered by the **Diagnostics** report, so please paste it below:
+        open the app, tap **Diagnostics** on the home card, then **Copy**. If the app says *Not installed* or
+        *Kernel not responding*, the report is exactly what we need.
+
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Which app?
+      options:
+        - MochiSU (any phone)
+        - MochiSU Hoshi (Samsung)
+        - I am not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics report
+      description: Paste the whole report (it has no secrets).
+      render: text
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install the kernel part?
+      options:
+        - A full kernel from a MochiSU build (AnyKernel3 zip)
+        - A full kernel I repacked into my boot image (Odin / fastboot)
+        - An LKM patched into boot / init_boot
+        - I built the kernel myself from source
+        - I have not installed a kernel part yet
+    validations:
+      required: true
+
+  - type: input
+    id: phone
+    attributes:
+      label: Phone, ROM and kernel
+      placeholder: "Poco F1, LineageOS 22.2, 4.9.337"
+    validations:
+      required: true
+
+  - type: textarea
+    id: kernel-log
+    attributes:
+      label: Kernel log (if you can)
+      description: |
+        Right after boot, from a computer: `adb root` then `adb shell "dmesg | grep -i KernelSU"`.
+        On some ROMs `adb root` is not available; then say so.
+      render: text
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+
+  - type: checkboxes
+    attributes:
+      label: Before sending
+      options:
+        - label: I searched the issues and found nothing relevant
+          required: true
+        - label: I have the stock boot / init_boot image saved, or the problem is not about booting
+          required: false

@@ -1,0 +1,45 @@
+package io.github.cat323.bakasu.ui
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
+import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.cat323.bakasu.KernelVersion
+import io.github.cat323.bakasu.ui.screen.HeroFlags
+import io.github.cat323.bakasu.ui.screen.HeroStatusCard
+import io.github.cat323.bakasu.ui.theme.KernelSUTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w412dp-h892dp-xxhdpi")
+class ScreenshotTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun heroWorking() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            KernelSUTheme(darkTheme = false) {
+                HeroStatusCard(
+                    kernelVersion = KernelVersion(6, 6, 56),
+                    ksuVersion = 35200,
+                    uapiVersion = 6,
+                    lkmMode = false,
+                    versionTag = "v1.2.0",
+                    flags = HeroFlags(),
+                    onClickDiagnose = {},
+                    onClickInstall = {},
+                )
+            }
+        }
+        rule.mainClock.advanceTimeBy(1500)
+        rule.onRoot().captureRoboImage("build/shots/smoke_hero_working.png")
+    }
+}

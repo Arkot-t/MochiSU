@@ -1,0 +1,327 @@
+name: Build kernel (reusable)
+
+# Shared by "Build kernel (non-GKI)" and "Build kernel (Samsung)". Compiles a complete
+# kernel with the MochiSU driver built in, verifies the result and uploads
+#   * the raw kernel image
+#   * a recovery-flashable AnyKernel3 zip (backs up your boot partition first)
+#   * BUILD-INFO.txt with the exact configuration
+# See docs/KERNEL_BUILD.md for what it does and what it cannot guarantee.
+
+on:
+  workflow_call:
+    inputs:
+      kernel_repo:
+        description: 'Kernel source as owner/repo (GitHub) - ignored when kernel_archive_url is set'
+        type: string
+        default: ''
+      kernel_ref:
+        description: 'Branch, tag or commit of the kernel source'
+        type: string
+        default: ''
+      kernel_archive_url:
+        description: 'https URL of a .tar.gz/.tar.xz/.zip of the kernel source (Samsung opensource.samsung.com zips, etc.)'
+        type: string
+        default: ''
+      kernel_archive_sha256:
+        description: 'Optional SHA-256 of that archive'
+        type: string
+        default: ''
+      kernel_subdir:
+        description: 'Folder inside the source that holds the kernel (e.g. kernel_platform/common). Empty = auto'
+        type: string
+        default: ''
+      defconfig:
+        description: 'Defconfig name as in arch/arm64/configs (e.g. vendor/xiaomi/mi845_defconfig)'
+        type: string
+        required: true
+      fragments:
+        description: 'Space separated config fragments merged after the defconfig'
+        type: string
+        default: ''
+      extra_config:
+        description: 'Extra CONFIG_X=y lines, one per line'
+        type: string
+        default: ''
+      targets:
+        description: 'Make targets to build'
+        type: string
+        default: 'Image.gz-dtb'
+      toolchain:
+        description: 'system (Ubuntu clang) | clang-r383902 | clang-r416183b | an https URL to a clang tarball'
+        type: string
+        default: 'system'
+      driver:
+        description: 'auto (legacy below 5.10, current from 5.10) | legacy | dev'
+        type: string
+        default: 'auto'
+      hook_mode:
+        description: 'auto | syscall-table | manual | kprobes (legacy driver only)'
+        type: string
+        default: 'auto'
+      profile:
+        description: 'nongki | samsung'
+        type: string
+        default: 'nongki'
+      keep_protections:
+        description: 'Samsung only: keep UH/RKP/KDP/DEFEX and enable the compatibility layer (needs kernel >= 5.10)'
+        type: boolean
+        default: false
+      accept_gki_risk:
+        description: 'Samsung 5.10+ kernels: acknowledge that a full custom kernel may boot-loop (see docs/KERNEL_BUILD.md)'
+        type: boolean
+        default: false
+      make_args:
+        description: 'Override the compiler arguments (empty = automatic)'
+        type: string
+        default: ''
+      devices:
+        description: 'Comma separated codenames the zip may be flashed on (empty = no device check)'
+        type: string
+        default: ''
+      stock_boot_url:
+        description: 'Optional https link to YOUR stock boot.img. It is repacked with the new kernel into boot_new.img and an Odin boot_new.tar'
+        type: string
+        default: ''
+      stock_boot_sha256:
+        description: 'Optional SHA-256 of that boot.img'
+        type: string
+        default: ''
+      name:
+        description: 'Name shown in the zip and artifact (letters, digits, space . _ + -)'
+        type: string
+        default: 'MochiSU kernel'
+      compile_check_only:
+        description: 'Only compile drivers/kernelsu (no image): fast smoke test'
+        type: boolean
+        default: false
+      jobs:
+        description: 'make -j (empty = all cores)'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Check the inputs
+        env:
+          I_REPO: ${{ inputs.kernel_repo }}
+          I_REF: ${{ inputs.kernel_ref }}
+          I_URL: ${{ inputs.kernel_archive_url }}
+          I_SHA: ${{ inputs.kernel_archive_sha256 }}
+          I_SUBDIR: ${{ inputs.kernel_subdir }}
+          I_DEFCONFIG: ${{ inputs.defconfig }}
+          I_FRAGMENTS: ${{ inputs.fragments }}
+          I_TARGETS: ${{ inputs.targets }}
+          I_TOOLCHAIN: ${{ inputs.toolchain }}
+          I_DRIVER: ${{ inputs.driver }}
+          I_HOOK: ${{ inputs.hook_mode }}
+          I_PROFILE: ${{ inputs.profile }}
+          I_MAKE_ARGS: ${{ inputs.make_args }}
+          I_DEVICES: ${{ inputs.devices }}
+          I_NAME: ${{ inputs.name }}
+          I_JOBS: ${{ inputs.jobs }}
+          I_BOOT_URL: ${{ inputs.stock_boot_url }}
+          I_BOOT_SHA: ${{ inputs.stock_boot_sha256 }}
+        run: |
+          fail() { echo "::error::$*"; exit 1; }
+          url_rx='^https://[A-Za-z0-9_./%?=&:+~@,-]+$'
+          [ -n "$I_URL" ] || [ -n "$I_REPO" ] || fail "give either kernel_repo or kernel_archive_url"
+          [ -z "$I_REPO" ] || [[ "$I_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || fail "kernel_repo must look like owner/repo"
+          [ -z "$I_REF" ] || [[ "$I_REF" =~ ^[A-Za-z0-9_./+-]+$ ]] || fail "kernel_ref has characters that are not allowed"
+          [ -z "$I_URL" ] || [[ "$I_URL" =~ $url_rx ]] || fail "kernel_archive_url must be a plain https URL"
+          [ -z "$I_SHA" ] || [[ "$I_SHA" =~ ^[0-9a-fA-F]{64}$ ]] || fail "kernel_archive_sha256 must be 64 hex characters"
+          [ -z "$I_SUBDIR" ] || [[ "$I_SUBDIR" =~ ^[A-Za-z0-9_./-]+$ && "$I_SUBDIR" != *..* ]] || fail "kernel_subdir has characters that are not allowed"
+          [[ "$I_DEFCONFIG" =~ ^[A-Za-z0-9_./+-]+$ && "$I_DEFCONFIG" != *..* ]] || fail "defconfig has characters that are not allowed"
+          [ -z "$I_FRAGMENTS" ] || [[ "$I_FRAGMENTS" =~ ^[A-Za-z0-9_./+\ -]+$ && "$I_FRAGMENTS" != *..* ]] || fail "fragments has characters that are not allowed"
+          [[ "$I_TARGETS" =~ ^[A-Za-z0-9_./\ -]+$ ]] || fail "targets has characters that are not allowed"
+          case "$I_TOOLCHAIN" in system | clang-r383902 | clang-r416183b) ;; https://*) [[ "$I_TOOLCHAIN" =~ $url_rx ]] || fail "bad toolchain URL" ;; *) fail "toolchain must be system, clang-r383902, clang-r416183b or an https URL" ;; esac
+          case "$I_DRIVER" in auto | legacy | dev) ;; *) fail "driver must be auto, legacy or dev" ;; esac
+          case "$I_HOOK" in auto | syscall-table | manual | kprobes) ;; *) fail "bad hook_mode" ;; esac
+          case "$I_PROFILE" in nongki | samsung) ;; *) fail "bad profile" ;; esac
+          [ -z "$I_MAKE_ARGS" ] || [[ "$I_MAKE_ARGS" =~ ^[A-Za-z0-9_=./:+,\ -]+$ ]] || fail "make_args has characters that are not allowed"
+          [ -z "$I_DEVICES" ] || [[ "$I_DEVICES" =~ ^[A-Za-z0-9_,.-]+$ ]] || fail "devices must be a comma separated list of codenames"
+          [[ "$I_NAME" =~ ^[A-Za-z0-9\ ._+-]+$ ]] || fail "name has characters that are not allowed"
+          [ -z "$I_JOBS" ] || [[ "$I_JOBS" =~ ^[0-9]+$ ]] || fail "jobs must be a number"
+          [ -z "$I_BOOT_URL" ] || [[ "$I_BOOT_URL" =~ $url_rx ]] || fail "stock_boot_url must be a plain https URL"
+          [ -z "$I_BOOT_SHA" ] || [[ "$I_BOOT_SHA" =~ ^[0-9a-fA-F]{64}$ ]] || fail "stock_boot_sha256 must be 64 hex characters"
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the driver version is 35000 + commit count
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h / | tail -1
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bc bison flex libssl-dev libelf-dev cpio zip lz4 xz-utils zstd unzip \
+            dwarves device-tree-compiler python3 clang lld llvm \
+            gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
+
+      - name: Fetch the kernel source
+        env:
+          I_REPO: ${{ inputs.kernel_repo }}
+          I_REF: ${{ inputs.kernel_ref }}
+          I_URL: ${{ inputs.kernel_archive_url }}
+          I_SHA: ${{ inputs.kernel_archive_sha256 }}
+          I_SUBDIR: ${{ inputs.kernel_subdir }}
+        run: |
+          set -euo pipefail
+          SRC="$RUNNER_TEMP/kernel-src"
+          mkdir -p "$SRC"
+          if [ -n "$I_URL" ]; then
+            f="$RUNNER_TEMP/kernel-archive"
+            curl -fL --retry 4 -o "$f" "$I_URL"
+            if [ -n "$I_SHA" ]; then echo "$I_SHA  $f" | sha256sum -c -; fi
+            case "$(file -b "$f")" in
+              Zip*) unzip -q "$f" -d "$SRC" ;;
+              *) tar -xf "$f" -C "$SRC" ;;
+            esac
+            # Samsung zips nest tarballs: Kernel.tar.gz inside the zip
+            for t in $(find "$SRC" -maxdepth 2 -name '*.tar.gz' -o -maxdepth 2 -name '*.tar.xz' | head -5); do
+              tar -xf "$t" -C "$SRC" && rm -f "$t"
+            done
+          else
+            args=(--depth=1)
+            [ -z "$I_REF" ] || args+=(--branch "$I_REF")
+            if ! git clone -q "${args[@]}" "https://github.com/$I_REPO" "$SRC"; then
+              # a commit id cannot be cloned with --branch
+              git clone -q "https://github.com/$I_REPO" "$SRC"
+              git -C "$SRC" checkout -q "$I_REF"
+            fi
+          fi
+          # locate the kernel root
+          ROOT="$SRC"
+          if [ -n "$I_SUBDIR" ]; then
+            ROOT="$SRC/$I_SUBDIR"
+          else
+            for c in "$SRC" "$SRC"/*/ "$SRC"/*/*/ "$SRC"/kernel_platform/common; do
+              if [ -f "$c/Makefile" ] && [ -d "$c/arch/arm64" ]; then ROOT="${c%/}"; break; fi
+            done
+          fi
+          [ -f "$ROOT/Makefile" ] && [ -d "$ROOT/arch/arm64" ] || { echo "::error::no arm64 kernel source found (set kernel_subdir)"; exit 1; }
+          echo "KERNEL_ROOT=$ROOT" >> "$GITHUB_ENV"
+          echo "Kernel root: $ROOT"
+          head -5 "$ROOT/Makefile"
+
+      - name: Install the clang toolchain
+        env:
+          I_TOOLCHAIN: ${{ inputs.toolchain }}
+        run: |
+          set -euo pipefail
+          case "$I_TOOLCHAIN" in
+            system) clang --version | head -1; exit 0 ;;
+            clang-r383902) url="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/android11-release/clang-r383902.tar.gz" ;;
+            clang-r416183b) url="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/android12-release/clang-r416183b.tar.gz" ;;
+            *) url="$I_TOOLCHAIN" ;;
+          esac
+          d="$RUNNER_TEMP/clang"
+          mkdir -p "$d"
+          curl -fL --retry 4 -o "$RUNNER_TEMP/clang.tgz" "$url"
+          tar -xf "$RUNNER_TEMP/clang.tgz" -C "$d"
+          bin="$(dirname "$(find "$d" -maxdepth 3 -name clang -type f | head -1)")"
+          [ -x "$bin/clang" ] || { echo "::error::no clang in the toolchain archive"; exit 1; }
+          echo "$bin" >> "$GITHUB_PATH"
+          "$bin/clang" --version | head -1
+
+      - name: Build and verify
+        env:
+          I_DEFCONFIG: ${{ inputs.defconfig }}
+          I_FRAGMENTS: ${{ inputs.fragments }}
+          I_EXTRA: ${{ inputs.extra_config }}
+          I_TARGETS: ${{ inputs.targets }}
+          I_DRIVER: ${{ inputs.driver }}
+          I_HOOK: ${{ inputs.hook_mode }}
+          I_PROFILE: ${{ inputs.profile }}
+          I_KEEP: ${{ inputs.keep_protections }}
+          I_ACCEPT: ${{ inputs.accept_gki_risk }}
+          I_MAKE_ARGS: ${{ inputs.make_args }}
+          I_JOBS: ${{ inputs.jobs }}
+          I_CHECK_ONLY: ${{ inputs.compile_check_only }}
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/out"
+          args=(--kernel "$KERNEL_ROOT" --out "$OUT" --defconfig "$I_DEFCONFIG"
+                --profile "$I_PROFILE" --driver "$I_DRIVER" --hook-mode "$I_HOOK" --targets "$I_TARGETS")
+          for f in $I_FRAGMENTS; do args+=(--fragment "$f"); done
+          if [ -n "$I_EXTRA" ]; then
+            printf '%s\n' "$I_EXTRA" > "$RUNNER_TEMP/extra.config"
+            args+=(--extra-config "$RUNNER_TEMP/extra.config")
+          fi
+          [ "$I_KEEP" != true ] || args+=(--keep-protections)
+          [ "$I_ACCEPT" != true ] || args+=(--accept-gki-risk)
+          [ -z "$I_MAKE_ARGS" ] || args+=(--make-args "$I_MAKE_ARGS")
+          [ -z "$I_JOBS" ] || args+=(--jobs "$I_JOBS")
+          if [ "$I_CHECK_ONLY" = true ]; then
+            args+=(--no-verify)
+            # replace the targets with the driver directory
+            for i in "${!args[@]}"; do [ "${args[$i]}" = "--targets" ] && args[i+1]="drivers/kernelsu/"; done
+          fi
+          scripts/kernel-build/build.sh "${args[@]}"
+          echo "OUT=$OUT" >> "$GITHUB_ENV"
+
+      - name: Package
+        if: ${{ !inputs.compile_check_only }}
+        env:
+          I_NAME: ${{ inputs.name }}
+          I_DEVICES: ${{ inputs.devices }}
+          I_PROFILE: ${{ inputs.profile }}
+          I_DEFCONFIG: ${{ inputs.defconfig }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          info="defconfig: $I_DEFCONFIG
+          profile: $I_PROFILE
+          builder: MochiSU commit $(git rev-parse --short HEAD)"
+          scripts/kernel-build/package_anykernel.sh --out "$OUT" --zip "dist/${I_NAME// /-}.zip" \
+            --name "$I_NAME" --devices "$I_DEVICES" --info "$info"
+          cp "$OUT"/arch/arm64/boot/Image* dist/ 2>/dev/null || true
+          cp "$OUT/.config" dist/final.config
+          cp "$KERNEL_ROOT/.bakasu-integration.env" dist/integration.env
+          ( cd dist && sha256sum ./* > SHA256SUMS )
+          {
+            echo "### Kernel build finished"
+            echo '```'
+            cat "$OUT/.bakasu-hook-mode" 2>/dev/null || true
+            cat dist/integration.env
+            echo '```'
+            echo "Flash only after backing up your stock boot image. Not tested on your device."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Repack your stock boot image
+        if: ${{ !inputs.compile_check_only && inputs.stock_boot_url != '' }}
+        env:
+          I_BOOT_URL: ${{ inputs.stock_boot_url }}
+          I_BOOT_SHA: ${{ inputs.stock_boot_sha256 }}
+        run: |
+          set -euo pipefail
+          curl -fL --retry 4 -o "$RUNNER_TEMP/stock_boot.img" "$I_BOOT_URL"
+          if [ -n "$I_BOOT_SHA" ]; then echo "$I_BOOT_SHA  $RUNNER_TEMP/stock_boot.img" | sha256sum -c -; fi
+          # Samsung bootloaders take the raw Image; others usually want what the build produced.
+          for n in Image Image.gz-dtb Image.gz Image.lz4; do
+            [ -f "$OUT/arch/arm64/boot/$n" ] && k="$OUT/arch/arm64/boot/$n" && break
+          done
+          [ -n "${k:-}" ] || { echo "::error::no kernel image to repack"; exit 1; }
+          python3 scripts/kernel-build/repack_boot.py --boot "$RUNNER_TEMP/stock_boot.img" --kernel "$k" \
+            --out dist/boot_new.img --tar dist/boot_new.tar
+          ( cd dist && rm -f SHA256SUMS && sha256sum ./* > SHA256SUMS )
+          {
+            echo "### Repacked boot image"
+            echo "dist/boot_new.img (fastboot) and dist/boot_new.tar (Odin, AP slot) use your own boot.img with only the kernel replaced."
+            echo "Keep your original image to restore."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.compile_check_only }}
+        with:
+          name: kernel-${{ github.run_number }}
+          path: dist/
+          if-no-files-found: error

@@ -1,0 +1,103 @@
+name: Build Samsung LKM (experimental)
+
+# Builds an arm64 MochiSU LKM with the Samsung KDP/RKP/DEFEX compatibility
+# turned on, for Samsung phones whose stock kernel protections (KDP/RKP/DEFEX)
+# stop the normal LKM from granting root.
+#
+# Why NO_PATCH_TEXT is on by default: Samsung's EL2 hypervisor (RKP) rejects live
+# writes to kernel text. On a Galaxy A56 (Exynos) the stock LKM panicked the
+# phone as soon as KernelSU tried to patch the kernel (see the "Root My Galaxy"
+# project's device notes). With NO_PATCH_TEXT the driver refuses to patch and
+# uses the kprobe fallback hooks instead, which needs RKP=y to be useful.
+#
+# EXPERIMENTAL: this has not been verified on a real Samsung device. Keep a copy
+# of your stock boot/init_boot image and know how to restore it (Odin / download
+# mode) before flashing.
+#
+# Run it from Actions > Build Samsung LKM > Run workflow and pick your KMI
+# (Settings > About phone > Software information > Kernel version, e.g.
+# 6.6.x-android15 -> android15-6.6). The resulting *_kernelsu.ko is uploaded as a
+# build artifact, signed with the MochiSU key pinned in kernel/Kbuild.
+#
+# On pull requests it also builds one fixed KMI with every flag on, purely as a
+# compile check for the Samsung-enabled code paths.
+
+on:
+  workflow_dispatch:
+    inputs:
+      kmi:
+        description: 'Your kernel KMI'
+        required: true
+        type: choice
+        default: android15-6.6
+        options:
+          - android13-5.15
+          - android14-5.15
+          - android14-6.1
+          - android15-6.6
+          - android16-6.12
+          - android17-6.18
+      kdp:
+        description: 'Samsung KDP (credential protection)'
+        required: false
+        type: boolean
+        default: true
+      rkp:
+        description: 'Samsung RKP (kprobe syscall fallback)'
+        required: false
+        type: boolean
+        default: true
+      defex:
+        description: 'Samsung DEFEX (kills rooted processes)'
+        required: false
+        type: boolean
+        default: true
+      no_patch_text:
+        description: 'Never patch kernel text live (needed on Samsung EL2/RKP; avoids an instant crash). Requires RKP.'
+        required: false
+        type: boolean
+        default: true
+jobs:
+  args:
+    runs-on: ubuntu-latest
+    outputs:
+      kmi: ${{ steps.plan.outputs.kmi }}
+      extra: ${{ steps.plan.outputs.extra }}
+    steps:
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          KMI_IN: ${{ inputs.kmi }}
+          KDP: ${{ inputs.kdp }}
+          RKP: ${{ inputs.rkp }}
+          DEFEX: ${{ inputs.defex }}
+          NOPATCH: ${{ inputs.no_patch_text }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            # Compile check: one KMI, every flag on
+            echo "kmi=android15-6.6" >> "$GITHUB_OUTPUT"
+            echo "extra=CONFIG_KSU_EDITION_HOSHI=y CONFIG_KSU_SAMSUNG_KDP=y CONFIG_KSU_SAMSUNG_RKP=y CONFIG_KSU_SAMSUNG_DEFEX=y CONFIG_KSU_SAMSUNG_NO_PATCH_TEXT=y" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # NO_PATCH_TEXT without RKP leaves no way to hook syscalls: the module
+          # would load and do nothing (or misbehave). Refuse instead of shipping it.
+          if [ "$NOPATCH" = "true" ] && [ "$RKP" != "true" ]; then
+            echo "::error::no_patch_text needs rkp=true (the kprobe fallback hooks). Enable RKP or disable no_patch_text."
+            exit 1
+          fi
+          EXTRA="CONFIG_KSU_EDITION_HOSHI=y"
+          [ "$KDP" = "true" ] && EXTRA="$EXTRA CONFIG_KSU_SAMSUNG_KDP=y"
+          [ "$RKP" = "true" ] && EXTRA="$EXTRA CONFIG_KSU_SAMSUNG_RKP=y"
+          [ "$DEFEX" = "true" ] && EXTRA="$EXTRA CONFIG_KSU_SAMSUNG_DEFEX=y"
+          [ "$NOPATCH" = "true" ] && EXTRA="$EXTRA CONFIG_KSU_SAMSUNG_NO_PATCH_TEXT=y"
+          EXTRA="${EXTRA# }"
+          echo "kmi=$KMI_IN" >> "$GITHUB_OUTPUT"
+          echo "extra=$EXTRA" >> "$GITHUB_OUTPUT"
+          echo "KMI: $KMI_IN | Samsung make args: $EXTRA"
+
+  build-lkm-samsung:
+    needs: args
+    uses: ./.github/workflows/ddk-lkm-ksu.yml
+    with:
+      kmi: ${{ needs.args.outputs.kmi }}
+      extra_make_args: ${{ needs.args.outputs.extra }}

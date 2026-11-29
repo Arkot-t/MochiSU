@@ -1,0 +1,151 @@
+name: Build kernel (Samsung)
+
+# Full-kernel compiler for Samsung Galaxy phones. It turns OFF Samsung's own protections
+# found in your kernel's resolved config (UH, RKP, KDP, DEFEX, PROCA, FIVE, TIMA), because they
+# expect Samsung's hypervisor and a modified kernel makes them panic or loop at the logo, then
+# fails the build if any of them is still on.
+#
+# Read this before using it:
+#   * Galaxy phones from the S23/A55/A56 era (kernel 5.10+, GKI) load vendor modules built for
+#     Samsung's exact kernel. A full custom kernel that does not match them boot-loops. For those
+#     phones use "Build Samsung LKM" instead (it keeps the stock kernel). This workflow refuses
+#     5.10+ kernels unless you tick accept_gki_risk.
+#   * Older Galaxies (4.14 / 4.19, e.g. S9/S10/S20 and many A-series) are the intended target.
+#   * Samsung has no custom recovery on most phones: the output is the kernel image plus a zip
+#     for TWRP where it exists; otherwise repack your own boot.img with it and flash via Odin.
+#   * Nothing here has been tested on a Samsung phone. Keep stock firmware and know how to
+#     reach Download mode before flashing.
+#
+# Source: a GitHub repo of your device's kernel, or an https link to the archive you got from
+# opensource.samsung.com (tar.gz / zip). The SHA-256 field is optional but recommended.
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_repo:
+        description: 'GitHub kernel repository (owner/repo) - leave empty when using an archive URL'
+        required: false
+        type: string
+        default: ''
+      kernel_ref:
+        description: 'Branch, tag or commit (repository mode)'
+        required: false
+        type: string
+        default: ''
+      kernel_archive_url:
+        description: 'https URL of the kernel source archive (archive mode)'
+        required: false
+        type: string
+        default: ''
+      kernel_archive_sha256:
+        description: 'SHA-256 of the archive (optional)'
+        required: false
+        type: string
+        default: ''
+      kernel_subdir:
+        description: 'Folder holding the kernel (empty = auto, e.g. kernel_platform/common for newer Galaxies)'
+        required: false
+        type: string
+        default: ''
+      defconfig:
+        description: 'Defconfig, e.g. vendor/kona-perf_defconfig or gki_defconfig'
+        required: true
+        type: string
+      fragments:
+        description: 'Config fragments (space separated), e.g. vendor/samsung/x1q.config'
+        required: false
+        type: string
+        default: ''
+      devices:
+        description: 'Device codename(s) for the zip device check, comma separated (strongly recommended)'
+        required: false
+        type: string
+        default: ''
+      targets:
+        description: 'Make targets (Samsung usually Image or Image.gz-dtb)'
+        required: false
+        type: string
+        default: 'Image'
+      toolchain:
+        description: 'system | clang-r383902 | clang-r416183b | https URL'
+        required: false
+        type: string
+        default: 'system'
+      hook_mode:
+        description: 'auto | syscall-table | manual | kprobes'
+        required: false
+        type: choice
+        default: auto
+        options: [auto, syscall-table, manual, kprobes]
+      accept_gki_risk:
+        description: 'Kernel 5.10+: I understand a full custom kernel may boot-loop (prefer Build Samsung LKM)'
+        required: false
+        type: boolean
+        default: false
+      keep_protections:
+        description: 'Kernel 5.10+ only: keep UH/RKP/KDP/DEFEX and use the driver Samsung compatibility layer (experimental)'
+        required: false
+        type: boolean
+        default: false
+      stock_boot_url:
+        description: 'Optional https link to YOUR stock boot.img: you also get boot_new.img and an Odin boot_new.tar with the new kernel'
+        required: false
+        type: string
+        default: ''
+      stock_boot_sha256:
+        description: 'SHA-256 of that boot.img (optional)'
+        required: false
+        type: string
+        default: ''
+permissions:
+  contents: read
+
+jobs:
+  custom:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/build-kernel.yml
+    with:
+      kernel_repo: ${{ inputs.kernel_repo }}
+      kernel_ref: ${{ inputs.kernel_ref }}
+      kernel_archive_url: ${{ inputs.kernel_archive_url }}
+      kernel_archive_sha256: ${{ inputs.kernel_archive_sha256 }}
+      kernel_subdir: ${{ inputs.kernel_subdir }}
+      defconfig: ${{ inputs.defconfig }}
+      fragments: ${{ inputs.fragments }}
+      devices: ${{ inputs.devices }}
+      targets: ${{ inputs.targets }}
+      toolchain: ${{ inputs.toolchain }}
+      hook_mode: ${{ inputs.hook_mode }}
+      accept_gki_risk: ${{ inputs.accept_gki_risk }}
+      keep_protections: ${{ inputs.keep_protections }}
+      stock_boot_url: ${{ inputs.stock_boot_url }}
+      stock_boot_sha256: ${{ inputs.stock_boot_sha256 }}
+      profile: samsung
+      name: MochiSU Samsung kernel
+
+  # Compile check on a real Samsung GKI-era tree (Galaxy S23+, 5.15): protections are turned
+  # off, the config is verified, and the driver compiles with the pinned signature.
+  smoke-s23-config:
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/build-kernel.yml
+    with:
+      kernel_repo: Ben2557/android_kernel_samsung_sm8550_dm2q
+      kernel_subdir: kernel_platform/common
+      defconfig: gki_defconfig
+      profile: samsung
+      accept_gki_risk: true
+      compile_check_only: true
+      name: Samsung S23 compile check
+
+  # Compile check on a classic Samsung vendor kernel (Galaxy S20 family, 4.19, syscall-table hooks).
+  smoke-s20-config:
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/build-kernel.yml
+    with:
+      kernel_repo: LineageOS/android_kernel_samsung_sm8250
+      kernel_ref: lineage-22.1
+      defconfig: vendor/kona-perf_defconfig
+      fragments: vendor/samsung/x1q.config
+      profile: samsung
+      compile_check_only: true
+      name: Samsung S20 compile check

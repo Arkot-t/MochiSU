@@ -1,0 +1,66 @@
+#!/bin/bash
+# shellcheck disable=SC2016 # sed expressions contain literal Kotlin ${...} templates
+# Randomize the manager package name (io.github.cat323.bakasu) so the app is
+# harder to detect. Run from the manager/ directory before building.
+set -euo pipefail
+
+# Six random lowercase letters (pure bash: `tr </dev/urandom | head` dies with
+# SIGPIPE under pipefail). Java/Kotlin keywords are not valid package segments.
+LETTERS=abcdefghijklmnopqrstuvwxyz
+rand_word() {
+    local w
+    while :; do
+        w=""
+        while [ ${#w} -lt 6 ]; do
+            w+=${LETTERS:RANDOM%26:1}
+        done
+        case "$w" in
+            double|import|native|public|return|static|switch|throws|typeof|object) continue ;;
+        esac
+        echo "$w"
+        return
+    done
+}
+
+word1=$(rand_word)
+word2=$(rand_word)
+word3=$(rand_word)
+word4=$(rand_word)
+
+echo "Generated words:"
+echo "io      -> $word1"
+echo "github  -> $word2"
+echo "cat323  -> $word3"
+echo "bakasu  -> $word4"
+echo ""
+
+# Rename source directories (deepest first) only inside the package trees
+for root in app/src/main/java app/src/main/aidl; do
+    [ -d "$root/io/github/cat323/bakasu" ] || continue
+    mv "$root/io/github/cat323/bakasu" "$root/io/github/cat323/$word4"
+    mv "$root/io/github/cat323" "$root/io/github/$word3"
+    mv "$root/io/github" "$root/io/$word2"
+    mv "$root/io" "$root/$word1"
+done
+
+# Replace inside files
+find . -type f -not -path './.gradle/*' -not -path '*/build/*' -not -name spoof -exec sed -i \
+    -e "s/io\.github\.cat323\.bakasu/$word1.$word2.$word3.$word4/g" \
+    -e "s#io/github/cat323/bakasu#$word1/$word2/$word3/$word4#g" \
+    -e "s/io_github_cat323_bakasu/${word1}_${word2}_${word3}_${word4}/g" {} +
+
+# Mark the build as spoofed (the ${...} below are literal Kotlin templates)
+if [ -f "./build.gradle.kts" ]; then
+    sed -i 's/\(val managerVersionName by extra(getVersionName())\)/\1\nval managerVersionNameSpoofed = "${managerVersionName}-spoofed"/' ./build.gradle.kts
+    sed -i 's/\(versionName = managerVersionName\)/versionName = managerVersionNameSpoofed/' ./build.gradle.kts
+fi
+
+if [ -f "./app/build.gradle.kts" ]; then
+    sed -i '/val managerVersionName:/a val managerVersionNameSpoofed = "${managerVersionName}-spoofed"' ./app/build.gradle.kts
+    sed -i '/outputFileName = /s/${managerVersionName}/${managerVersionNameSpoofed}/' ./app/build.gradle.kts
+fi
+
+# The product flavors take their application id from this property (see app/build.gradle.kts)
+echo "MOCHISU_SPOOF_ID=$word1.$word2.$word3.$word4" >> gradle.properties
+
+echo "Done."

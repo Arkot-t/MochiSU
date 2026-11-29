@@ -1,0 +1,10 @@
+name: Question or something else
+description: "A question, or a topic that is not a bug or a feature. A bug report filed here will be closed, so please use the bug template."
+title: '[Question]'
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What would you like to ask or say?
+    validations:
+      required: true

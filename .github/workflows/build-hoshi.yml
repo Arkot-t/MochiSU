@@ -1,0 +1,129 @@
+name: MochiSU Hoshi - APK + kernel for Samsung (one run)
+
+# One manual run: the MochiSU Hoshi app (Samsung edition) and, optionally, a full kernel built from Samsung's
+# source (a GitHub repo or the source archive from opensource.samsung.com). The Samsung profile switches
+# Samsung's protections off (or keeps them with the compatibility layer, see keep_protections), checks the
+# final .config, and marks the kernel as the Hoshi edition so the app can name it.
+# Everything is a job of THIS run: the hosting account is limited to one Actions run per 10 minutes.
+# Samsung phones on Android 15 with the stock GKI kernel (for example the Galaxy A06) cannot load a module
+# (Samsung's RKP/RDP block it): they need this full-kernel path. Other phones: use build-mochisu.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      build_apk:
+        description: 'Build the MochiSU Hoshi app (signed with the key in the repository Secrets)'
+        required: false
+        type: boolean
+        default: true
+      build_kernel:
+        description: 'Build a kernel (fill in the kernel fields below)'
+        required: false
+        type: boolean
+        default: true
+      kernel_repo:
+        description: 'GitHub kernel repository (owner/repo). Empty = use the archive URL'
+        required: false
+        type: string
+        default: ''
+      kernel_ref:
+        description: 'Branch, tag or commit (repository mode)'
+        required: false
+        type: string
+        default: ''
+      kernel_archive_url:
+        description: 'https link to the kernel source archive (archive mode, e.g. from opensource.samsung.com)'
+        required: false
+        type: string
+        default: ''
+      kernel_archive_sha256:
+        description: 'SHA-256 of that archive (optional)'
+        required: false
+        type: string
+        default: ''
+      kernel_subdir:
+        description: 'Folder inside the source that holds the kernel (empty = auto, e.g. kernel_platform/common)'
+        required: false
+        type: string
+        default: ''
+      defconfig:
+        description: 'Defconfig, e.g. vendor/kona-perf_defconfig or gki_defconfig'
+        required: false
+        type: string
+        default: ''
+      fragments:
+        description: 'Config fragments (space separated)'
+        required: false
+        type: string
+        default: ''
+      devices:
+        description: 'Device codename(s) the zip may be flashed on, comma separated (strongly recommended)'
+        required: false
+        type: string
+        default: ''
+      hook_mode:
+        description: 'auto | syscall-table | manual | kprobes'
+        required: false
+        type: choice
+        default: auto
+        options: [auto, syscall-table, manual, kprobes]
+      keep_protections:
+        description: 'Keep Samsung protections and use the compatibility layer (5.10+ kernels only; experimental)'
+        required: false
+        type: boolean
+        default: false
+      accept_gki_risk:
+        description: 'Kernels 5.10+: accept that vendor modules built for Samsung''s exact kernel may not load'
+        required: false
+        type: boolean
+        default: false
+      stock_boot_url:
+        description: 'Optional https link to YOUR stock boot.img: you also get boot_new.img and an Odin boot_new.tar'
+        required: false
+        type: string
+        default: ''
+      stock_boot_sha256:
+        description: 'SHA-256 of that boot.img (optional)'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-hoshi
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    if: inputs.build_apk
+    uses: ./.github/workflows/build-manager.yml
+    with:
+      desktop_ksud: ${{ format('{0}', 'false') }}
+      editions: ${{ format('{0}', 'hoshi') }}
+      # The loadable module bundled in the Hoshi app is the Samsung variant (same flags as "Build Samsung LKM": edition
+      # marker + KDP/RKP/DEFEX compatibility layer + no live kernel-text patching) for android15-6.6, the KMI the Galaxy A06
+      # uses. Every other KMI is bundled plain until its Samsung build has been checked.
+      samsung_kmis: ${{ format('{0}', 'android15-6.6') }}
+      samsung_make_args: ${{ format('{0}', 'CONFIG_KSU_EDITION_HOSHI=y CONFIG_KSU_SAMSUNG_KDP=y CONFIG_KSU_SAMSUNG_RKP=y CONFIG_KSU_SAMSUNG_DEFEX=y CONFIG_KSU_SAMSUNG_NO_PATCH_TEXT=y') }}
+    secrets: inherit
+
+  kernel:
+    if: inputs.build_kernel
+    uses: ./.github/workflows/build-kernel.yml
+    with:
+      kernel_repo: ${{ inputs.kernel_repo }}
+      kernel_ref: ${{ inputs.kernel_ref }}
+      kernel_archive_url: ${{ inputs.kernel_archive_url }}
+      kernel_archive_sha256: ${{ inputs.kernel_archive_sha256 }}
+      kernel_subdir: ${{ inputs.kernel_subdir }}
+      defconfig: ${{ inputs.defconfig }}
+      fragments: ${{ inputs.fragments }}
+      devices: ${{ inputs.devices }}
+      hook_mode: ${{ inputs.hook_mode }}
+      keep_protections: ${{ inputs.keep_protections }}
+      accept_gki_risk: ${{ inputs.accept_gki_risk }}
+      stock_boot_url: ${{ inputs.stock_boot_url }}
+      stock_boot_sha256: ${{ inputs.stock_boot_sha256 }}
+      profile: samsung
+      name: MochiSU Hoshi kernel

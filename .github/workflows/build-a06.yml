@@ -1,0 +1,336 @@
+name: MochiSU kernel for Galaxy A06 (Kleaf, built in parts)
+
+# Builds the Galaxy A06 (A065, Linux 6.6, MediaTek) kernel of branch `a06-kernel` with the MochiSU driver built in
+# (CONFIG_KSU=y, Hoshi marker, certificate pinned in the driver's Kbuild).
+#
+# One run is limited by `build_minutes` (a GitHub runner has 2 cores: the first run measured the main kernel action alone at
+# 43 minutes). So the build is done IN PARTS: the Bazel output folder is saved to the Actions cache when the run ends (even when
+# it was cut by the time limit) and restored at the start of the next run, which then only does what is left.
+#   Part 1: run it. It will most likely stop by the time limit and save its progress.
+#   Part 2 (and 3 if needed): run it again (wait 10 minutes between runs). When it reports "The build finished", the artifact
+#   a06-kernel-dist has the kernel image and modules.
+# The toolchain folders (prebuilts/, external/...) are downloaded from the public AOSP manifest `common-android15-6.6` on every run.
+#
+# Optional: give `stock_boot_url` (an https link to YOUR stock boot.img of the same firmware) and the last part also repacks
+# it with the new kernel into boot_new.img and an Odin boot_new.tar. Nothing is flashed or published by this workflow.
+# The hosting account is limited to one Actions run per 10 minutes. NOT tested on a phone: keep your stock firmware at hand.
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_minutes:
+        description: 'Minutes the Bazel build may run in this part before it is stopped and saved (1-120)'
+        required: false
+        type: string
+        default: '50'
+      stock_boot_url:
+        description: 'Optional: https link to YOUR stock boot.img (same firmware) to repack with the new kernel'
+        required: false
+        type: string
+        default: ''
+      stock_boot_sha256:
+        description: 'Optional: SHA-256 of that boot.img'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-a06
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 220
+    steps:
+      - name: Check the inputs
+        env:
+          BUILD_MIN: ${{ inputs.build_minutes }}
+          BOOT_URL: ${{ inputs.stock_boot_url }}
+          BOOT_SHA: ${{ inputs.stock_boot_sha256 }}
+        run: |
+          [[ "$BUILD_MIN" =~ ^[0-9]{1,3}$ ]] && [ "$BUILD_MIN" -ge 1 ] && [ "$BUILD_MIN" -le 120 ] \
+            || { echo "::error::build_minutes must be a number from 1 to 120"; exit 1; }
+          [ -z "$BOOT_URL" ] || [[ "$BOOT_URL" =~ ^https://[A-Za-z0-9_./%?=\&:+~@,-]+$ ]] \
+            || { echo "::error::stock_boot_url must be a plain https URL"; exit 1; }
+          [ -z "$BOOT_SHA" ] || [[ "$BOOT_SHA" =~ ^[0-9a-fA-F]{64}$ ]] \
+            || { echo "::error::stock_boot_sha256 must be 64 hex characters"; exit 1; }
+
+      - name: Runner resources (before cleanup)
+        run: |
+          mkdir -p "$RUNNER_TEMP/probe"
+          {
+            echo "### Runner"
+            echo '```'
+            echo "cores: $(nproc)"
+            echo "cpu:   $(lscpu | sed -n 's/^Model name: *//p' | head -1)"
+            free -m | sed -n '1,2p'
+            df -h / /mnt 2>/dev/null
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/probe/runner.txt"
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h / | tail -1
+
+      - name: Check out the A06 kernel branch
+        uses: actions/checkout@v4
+        with:
+          ref: a06-kernel
+          fetch-depth: 1
+          path: a06
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python-is-python3 bc bison flex libssl-dev libelf-dev cpio zip lz4 xz-utils zstd \
+            dwarves rsync git curl unzip libncurses-dev
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # Progress of the previous part. Same absolute workspace path every run, which Bazel's saved state relies on.
+      - name: Restore the Bazel output of the previous part
+        id: restore
+        uses: actions/cache/restore@v4
+        with:
+          path: a06/out
+          key: a06-bazel-${{ github.run_id }}
+          restore-keys: |
+            a06-bazel-
+
+      - name: Say what was restored
+        env:
+          HIT: ${{ steps.restore.outputs.cache-matched-key }}
+        run: |
+          {
+            echo "### Progress from a previous part"
+            if [ -n "$HIT" ]; then echo "Restored cache: \`$HIT\` ($(du -sh a06/out 2> /dev/null | cut -f1))"; else echo "No earlier progress: this is part 1."; fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Where the tree expects things (read from its own symlinks):
+      #   kernel/prebuilts/...                 <- prebuilts/
+      #   external/...      (repo root)        <- kernel/external/* are symlinks to ../../external/*
+      #   build/bazel_common_rules (repo root) <- kernel/build/bazel_common_rules -> ../../build/bazel_common_rules
+      #   system/tools/mkbootimg   (repo root) <- kernel/tools/mkbootimg -> ../../system/tools/mkbootimg
+      - name: Download the toolchain folders from the AOSP kernel manifest
+        run: |
+          set -euo pipefail
+          SECONDS=0
+          PROBE="$RUNNER_TEMP/probe"
+          mkdir -p "$HOME/bin"
+          curl -fsSL --retry 4 https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/bin/repo"
+          chmod +x "$HOME/bin/repo"
+          git config --global user.name "probe"
+          git config --global user.email "probe@example.invalid"
+          git config --global color.ui false
+          mkdir "$GITHUB_WORKSPACE/aosp"
+          cd "$GITHUB_WORKSPACE/aosp"
+          "$HOME/bin/repo" init -u https://android.googlesource.com/kernel/manifest -b common-android15-6.6 \
+            --depth=1 --no-clone-bundle --no-repo-verify < /dev/null
+          PATHS="$(python3 - <<'EOF'
+          import re
+          x = open('.repo/manifests/default.xml').read()
+          paths = re.findall(r'<project [^>]*path="([^"]+)"', x)
+          keep = lambda p: p.startswith('prebuilts/') or p.startswith('external/') or p in ('build/bazel_common_rules', 'tools/mkbootimg')
+          print(' '.join(p for p in paths if keep(p)))
+          EOF
+          )"
+          echo "projects to sync: $PATHS"
+          # shellcheck disable=SC2086
+          "$HOME/bin/repo" sync -c --no-tags --no-clone-bundle -j4 --fail-fast $PATHS
+          cd "$GITHUB_WORKSPACE"
+          A06=a06
+          # placing is idempotent and never aborts: whatever already exists in the branch is kept
+          place() { # place <source dir> <destination dir>
+            if [ -e "$2" ] || [ -L "$2" ]; then echo "kept (already in the branch): $2"; return 0; fi
+            mkdir -p "$(dirname "$2")"
+            mv "$1" "$2"
+          }
+          place aosp/prebuilts "$A06/kernel/prebuilts"
+          mkdir -p "$A06/external" "$A06/build" "$A06/system/tools"
+          while IFS= read -r d; do
+            rel="${d#aosp/external/}"
+            place "$d" "$A06/external/$rel"
+          done < <(find aosp/external -mindepth 1 -maxdepth 1 -type d ! -name python; find aosp/external/python -mindepth 1 -maxdepth 1 -type d 2> /dev/null || true)
+          place aosp/build/bazel_common_rules "$A06/build/bazel_common_rules"
+          place aosp/tools/mkbootimg "$A06/system/tools/mkbootimg"
+          # the two projects the kernel manifest does not carry but the branch links to: best effort from AOSP
+          for pair in "stardoc:external/stardoc" "bazelbuild-rules_rust:external/bazelbuild-rules_rust"; do
+            name="${pair%%:*}"; dest="$A06/${pair#*:}"
+            if [ ! -e "$dest" ]; then
+              git clone -q --depth=1 "https://android.googlesource.com/platform/external/$name" "$dest" \
+                && rm -rf "$dest/.git" || echo "::warning::could not fetch external/$name"
+            fi
+          done
+          rm -rf aosp
+          # repo leaves .git links that point into the deleted .repo: drop them
+          find "$A06/kernel/prebuilts" "$A06/external" "$A06/build/bazel_common_rules" "$A06/system/tools/mkbootimg" \
+            -name .git -prune -exec rm -rf {} + 2> /dev/null || true
+          echo "download+place: ${SECONDS}s" | tee -a "$PROBE/timings.txt"
+          {
+            echo "### Toolchain folders placed ($(du -sh "$A06/kernel/prebuilts" | cut -f1) prebuilts, $(du -sh "$A06/external" | cut -f1) external)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          df -h / | tail -1
+
+      # Same commands as build_kernel.sh, bounded in time. The step always ends so the progress is saved and the summary written.
+      - name: Build (time-boxed)
+        id: build
+        env:
+          BUILD_MIN: ${{ inputs.build_minutes }}
+        run: |
+          PROBE="$RUNNER_TEMP/probe"
+          cd "$GITHUB_WORKSPACE/a06"
+          ( while true; do { date +%T; free -m | sed -n 2p; df -h / | tail -1; } >> "$PROBE/resources.log"; sleep 60; done ) &
+          MON=$!
+          SECONDS=0
+          set +e
+          timeout --kill-after=60s "${BUILD_MIN}m" bash build_kernel.sh > "$PROBE/build.log" 2>&1
+          rc=$?
+          set -e
+          kill "$MON" 2>/dev/null || true
+          echo "build: rc=$rc after ${SECONDS}s" | tee -a "$PROBE/timings.txt"
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          echo "seconds=$SECONDS" >> "$GITHUB_OUTPUT"
+          # Stop the Bazel server THAT BUILT (same output flags as build_kernel.sh) so its state is flushed to disk before it is saved.
+          OUT="$GITHUB_WORKSPACE/a06/out/target/product/a06/obj/KLEAF_OBJ"
+          ( cd kernel && ./tools/bazel --output_user_root="$OUT" --output_base="$OUT/bazel/output_user_root/output_base" shutdown > /dev/null 2>&1 ) || true
+          pkill -f 'bazel' 2> /dev/null || true
+          sleep 3
+          du -sh "$GITHUB_WORKSPACE/a06/out" | tee -a "$PROBE/timings.txt"
+          df -h / | tail -1
+
+      # Not needed once the build finished. Saved even when the build stopped by time or failed, so the next part starts from here.
+      - name: Save the Bazel output for the next part
+        if: always() && steps.build.outputs.rc != '' && steps.build.outputs.rc != '0'
+        uses: actions/cache/save@v4
+        with:
+          path: a06/out
+          key: a06-bazel-${{ github.run_id }}
+
+      - name: Look at the result
+        id: result
+        if: steps.build.outputs.rc == '0'
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE/a06"
+          DIST="out/target/product/a06/obj/KLEAF_OBJ/dist"
+          OUTD="$RUNNER_TEMP/dist"
+          mkdir -p "$OUTD/modules"
+          img="$(find "$DIST" -name Image.gz -type f | head -1)"
+          [ -n "$img" ] || { echo "::error::build finished but no Image.gz was found under $DIST"; exit 1; }
+          cp "$img" "$OUTD/Image.gz"
+          gzip -dc "$OUTD/Image.gz" > "$OUTD/Image"
+          find "$DIST" -name '*.ko' -type f -exec cp --parents {} "$OUTD/modules/" \; 2> /dev/null || true
+          find "$DIST" -maxdepth 4 \( -name 'System.map' -o -name '.config' -o -name 'Module.symvers' \) -type f -exec cp {} "$OUTD/" \; 2> /dev/null || true
+          EXPECTED="$(grep -oP '^KSU_NEXT_MANAGER_HASH := \K[0-9a-f]{64}' kernel-6.6/drivers/kernelsu/Kbuild)"
+          rel="$(strings -a "$OUTD/Image" | grep -m1 'Linux version' || true)"
+          has_cert=no; grep -aq "$EXPECTED" "$OUTD/Image" && has_cert=yes
+          has_ksu=no; grep -aq 'KernelSU' "$OUTD/Image" && has_ksu=yes
+          {
+            echo "MochiSU kernel for the Galaxy A06 (built from branch a06-kernel)"
+            echo "built: $(date -u +%FT%TZ)   workflow run: $GITHUB_RUN_ID   commit of the tree: $(git rev-parse --short HEAD 2> /dev/null || echo unknown)"
+            echo "kernel version string: ${rel:-not found}"
+            echo "pinned MochiSU certificate inside the image: $has_cert ($EXPECTED)"
+            echo "KernelSU strings inside the image: $has_ksu"
+            echo "Image.gz: $(stat -c %s "$OUTD/Image.gz") bytes   Image: $(stat -c %s "$OUTD/Image") bytes   modules: $(find "$OUTD/modules" -name '*.ko' | wc -l)"
+            echo "NOT TESTED ON A PHONE. Keep your stock firmware (BL/AP/CP/CSC) at hand."
+          } | tee "$OUTD/BUILD-INFO.txt"
+          {
+            echo "### The build finished"
+            echo '```'
+            cat "$OUTD/BUILD-INFO.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$has_cert" = yes ] || { echo "::error::the pinned MochiSU certificate is NOT inside the image: do not use it"; exit 1; }
+
+      # The repacker lives in this repository, not in the kernel branch: take only that one file.
+      - name: Get the boot image repacker
+        if: steps.build.outputs.rc == '0' && inputs.stock_boot_url != ''
+        uses: actions/checkout@v4
+        with:
+          path: mochi
+          sparse-checkout: scripts/kernel-build/repack_boot.py
+          sparse-checkout-cone-mode: false
+
+      # Optional: put the new kernel into YOUR stock boot.img. The format of the stock kernel (raw, gzip or lz4) is read from the image.
+      - name: Repack your stock boot.img with the new kernel
+        if: steps.build.outputs.rc == '0' && inputs.stock_boot_url != ''
+        env:
+          BOOT_URL: ${{ inputs.stock_boot_url }}
+          BOOT_SHA: ${{ inputs.stock_boot_sha256 }}
+        run: |
+          set -euo pipefail
+          OUTD="$RUNNER_TEMP/dist"
+          curl -fL --retry 4 -o "$RUNNER_TEMP/stock_boot.img" "$BOOT_URL"
+          if [ -n "$BOOT_SHA" ]; then echo "$BOOT_SHA  $RUNNER_TEMP/stock_boot.img" | sha256sum -c -; fi
+          fmt="$(python3 - "$RUNNER_TEMP/stock_boot.img" <<'EOF'
+          import struct, sys
+          d = open(sys.argv[1], 'rb').read()
+          if d[:8] != b'ANDROID!':
+              print('invalid'); sys.exit()
+          ver = struct.unpack_from('<I', d, 40)[0]
+          page = 4096 if ver >= 3 else struct.unpack_from('<I', d, 36)[0]
+          k = d[page:page + 4]
+          print('gzip' if k[:2] == b'\x1f\x8b' else 'lz4' if k == b'\x02\x21\x4c\x18' else 'raw')
+          EOF
+          )"
+          echo "stock kernel format: $fmt"
+          case "$fmt" in
+            gzip) kernel="$OUTD/Image.gz" ;;
+            lz4) lz4 -l -9 -f "$OUTD/Image" "$OUTD/Image.lz4"; kernel="$OUTD/Image.lz4" ;;
+            raw) kernel="$OUTD/Image" ;;
+            *) echo "::error::your file is not an Android boot image"; exit 1 ;;
+          esac
+          python3 "$GITHUB_WORKSPACE/mochi/scripts/kernel-build/repack_boot.py" --boot "$RUNNER_TEMP/stock_boot.img" --kernel "$kernel" \
+            --out "$OUTD/boot_new.img" --tar "$OUTD/boot_new.tar" 2>&1 | tee "$OUTD/repack.log"
+          { echo "### Repacked boot image"; echo "stock kernel format: $fmt. Files: boot_new.img (fastboot) and boot_new.tar (Odin, AP slot). Keep your original boot.img to restore."; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Summary of this part
+        if: always()
+        env:
+          RC: ${{ steps.build.outputs.rc }}
+        run: |
+          PROBE="$RUNNER_TEMP/probe"
+          {
+            echo "### This part"
+            case "${RC:-none}" in
+              0) echo "**The build finished.** Download the artifact \`a06-kernel-dist\`." ;;
+              124) echo "**Stopped by the time limit, progress saved.** Wait 10 minutes and run the workflow again: the next part continues from here." ;;
+              none) echo "**The build step did not run** (an earlier step failed)." ;;
+              *) echo "**The build failed** with exit code $RC. The tail of the log is below and the full log is in the artifact." ;;
+            esac
+            echo
+            echo "Lowest free memory seen (MB) and last free disk:"
+            echo '```'
+            awk 'NR%3==2 {print $4}' "$PROBE/resources.log" 2>/dev/null | sort -n | head -1
+            awk 'NR%3==0 {print $4}' "$PROBE/resources.log" 2>/dev/null | tail -1
+            echo '```'
+            echo "Last 40 lines of the build log:"
+            echo '```'
+            tail -n 40 "$PROBE/build.log" 2>/dev/null | cut -c1-300
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          gzip -9 -f "$PROBE/build.log" 2>/dev/null || true
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a06-logs-${{ github.run_number }}
+          path: ${{ runner.temp }}/probe/
+          if-no-files-found: warn
+
+      - name: Upload the kernel
+        if: steps.build.outputs.rc == '0'
+        uses: actions/upload-artifact@v4
+        with:
+          name: a06-kernel-dist
+          path: ${{ runner.temp }}/dist/
+          if-no-files-found: error

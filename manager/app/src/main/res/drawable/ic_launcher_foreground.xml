@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mochi, the MochiSU mascot (common edition). Same artwork as ui/component/anime/BakaMascot.kt. The Samsung edition overrides this file in src/hoshi. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:pivotX="50"
+        android:pivotY="50"
+        android:scaleX="0.66"
+        android:scaleY="0.66"
+        android:translateX="4"
+        android:translateY="5.5">
+        <!-- ears -->
+        <path
+            android:fillColor="#FFF5F8"
+            android:strokeColor="#4A3442"
+            android:strokeWidth="2.6"
+            android:strokeLineJoin="round"
+            android:pathData="M15,47 Q18,22 26,10 Q30.5,5.5 34.5,10.5 Q42,19 48,31 Z M85,47 Q82,22 74,10 Q69.5,5.5 65.5,10.5 Q58,19 52,31 Z" />
+        <path
+            android:fillColor="#FFC2D6"
+            android:pathData="M22.5,39 Q24.5,24 28.5,17 Q30.5,15 32.5,17.5 Q37,23.5 41,31 Z M77.5,39 Q75.5,24 71.5,17 Q69.5,15 67.5,17.5 Q63,23.5 59,31 Z" />
+        <!-- head -->
+        <path
+            android:fillColor="#FFF5F8"
+            android:strokeColor="#4A3442"
+            android:strokeWidth="2.6"
+            android:pathData="M12,58 A38,32 0 1,1 88,58 A38,32 0 1,1 12,58 Z" />
+        <!-- sakura hair clip -->
+        <path
+            android:fillColor="#FF7EB0"
+            android:pathData="M67.4,27.6 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0 Z M70.63,29.95 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0 Z M69.4,33.75 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0 Z M65.4,33.75 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0 Z M64.17,29.95 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0 Z" />
+        <path
+            android:fillColor="#FFD66B"
+            android:pathData="M68.4,31 a1.6,1.6 0 1,0 3.2,0 a1.6,1.6 0 1,0 -3.2,0 Z" />
+        <!-- blush -->
+        <path
+            android:fillColor="#FF8FB5"
+            android:fillAlpha="0.55"
+            android:pathData="M21,69.25 a6,3.25 0 1,0 12,0 a6,3.25 0 1,0 -12,0 Z M67,69.25 a6,3.25 0 1,0 12,0 a6,3.25 0 1,0 -12,0 Z" />
+        <!-- whiskers -->
+        <path
+            android:strokeColor="#4A3442"
+            android:strokeAlpha="0.6"
+            android:strokeWidth="1.4"
+            android:strokeLineCap="round"
+            android:pathData="M9,61 L21,63.5 M9,69 L21,67.5 M91,61 L79,63.5 M91,69 L79,67.5" />
+        <!-- eyes -->
+        <path android:pathData="M29.4,57 A6.6,8.8 0 1,0 42.6,57 A6.6,8.8 0 1,0 29.4,57 Z M57.4,57 A6.6,8.8 0 1,0 70.6,57 A6.6,8.8 0 1,0 57.4,57 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="0"
+                    android:startY="48.2"
+                    android:endX="0"
+                    android:endY="65.8"
+                    android:startColor="#34202F"
+                    android:centerColor="#34202F"
+                    android:endColor="#D6457F" />
+            </aapt:attr>
+        </path>
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M31.5,53.6 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 Z M59.5,53.6 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 Z M37.1,59.6 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0 Z M65.1,59.6 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0 Z" />
+        <!-- nose and mouth -->
+        <path
+            android:fillColor="#FF8FB5"
+            android:pathData="M48.2,63.2 L51.8,63.2 L50,65.4 Z" />
+        <path
+            android:strokeColor="#4A3442"
+            android:strokeWidth="1.8"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M44.5,66.5 Q47.2,71 50,67 Q52.8,71 55.5,66.5" />
+    </group>
+</vector>

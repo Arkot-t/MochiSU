@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Baka-neko silhouette, tinted by the caller (top bar, splash, notifications) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <group android:translateY="2">
+        <path
+            android:fillColor="#FF000000"
+            android:fillType="nonZero"
+            android:pathData="M15,47 Q18,22 26,10 Q30.5,5.5 34.5,10.5 Q42,19 48,31 Z M52,31 Q58,19 65.5,10.5 Q69.5,5.5 74,10 Q82,22 85,47 Z M12,58 A38,32 0 1,1 88,58 A38,32 0 1,1 12,58 Z M29.4,57 A6.6,8.8 0 1,0 42.6,57 A6.6,8.8 0 1,0 29.4,57 Z M57.4,57 A6.6,8.8 0 1,0 70.6,57 A6.6,8.8 0 1,0 57.4,57 Z M48.2,63.2 L50,65.4 L51.8,63.2 Z" />
+    </group>
+</vector>

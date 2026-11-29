@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Samsung edition: Hoshi's icon (res/drawable here overrides the common one) and its own name. -->
+    <string name="app_name" translatable="false">MochiSU Hoshi</string>
+</resources>

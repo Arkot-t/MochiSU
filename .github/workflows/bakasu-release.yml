@@ -1,0 +1,277 @@
+name: MochiSU Release
+
+# Builds the ready-to-install BakaSU manager APK (ksud bundled, signed with the
+# BakaSU release key and checked against kernel/Kbuild), plus ksud, the LKMs and
+# AnyKernel3 zips, and publishes them as a GitHub release. The in-app updater
+# reads the latest release of this repository.
+#
+# Two ways to run it:
+#   - Actions > MochiSU Release > Run workflow, and type a version such as v1.0.0
+#   - or push a tag yourself: git tag v1.0.0 && git push origin v1.0.0
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version tag to create (e.g. v1.0.0)"
+        required: true
+        type: string
+      prerelease:
+        description: "Mark the release as a pre-release (keep it ticked until a phone test passed)"
+        required: false
+        type: boolean
+        default: true
+      editions:
+        description: "App(s) to build, space separated: mochi | hoshi | kitsune. Empty = by branch: main -> mochi, hoshi -> hoshi, susfs -> kitsune"
+        required: false
+        type: string
+        default: ""
+      notes:
+        description: "Extra text added at the top of the release notes (optional)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+# One release per branch at a time (the three editions are released from three branches)
+concurrency:
+  group: bakasu-release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      created_tag: ${{ steps.tag.outputs.created }}
+      editions: ${{ steps.edition.outputs.editions }}
+      samsung_kmis: ${{ steps.edition.outputs.samsung_kmis }}
+      samsung_make_args: ${{ steps.edition.outputs.samsung_make_args }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Fail in seconds instead of after a long LKM build: without the key the
+      # APK would be signed with a debug key that the kernel never trusts.
+      - name: Check signing secrets
+        env:
+          HAS_KEYSTORE: ${{ secrets.KEYSTORE != '' && secrets.KEYSTORE_PASSWORD != '' && secrets.KEY_ALIAS != '' && secrets.KEY_PASSWORD != '' }}
+        run: |
+          if [ "$HAS_KEYSTORE" != "true" ]; then
+            echo "::error::Missing signing secrets. Add KEYSTORE, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD in Settings > Secrets and variables > Actions (see README)."
+            exit 1
+          fi
+
+      # Which app this release is. The Hoshi (Samsung) app bundles the Samsung variant of the loadable module for android15-6.6,
+      # the one that was tested on a Galaxy A56: the generic module of that KMI rebooted the phone when it was loaded.
+      - name: Resolve edition
+        id: edition
+        env:
+          IN_EDITIONS: ${{ inputs.editions }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          editions="$IN_EDITIONS"
+          if [ -z "$editions" ]; then
+            case "$REF_NAME" in
+              hoshi) editions=hoshi ;;
+              susfs) editions=kitsune ;;
+              *) editions=mochi ;;
+            esac
+          fi
+          for e in $editions; do
+            case "$e" in mochi | hoshi | kitsune) ;; *) echo "::error::unknown edition '$e' (use mochi, hoshi and/or kitsune)"; exit 1 ;; esac
+          done
+          kmis="" args=""
+          case " $editions " in
+            *" hoshi "*)
+              kmis="android15-6.6"
+              args="CONFIG_KSU_EDITION_HOSHI=y CONFIG_KSU_SAMSUNG_KDP=y CONFIG_KSU_SAMSUNG_RKP=y CONFIG_KSU_SAMSUNG_DEFEX=y CONFIG_KSU_SAMSUNG_NO_PATCH_TEXT=y" ;;
+          esac
+          {
+            echo "editions=$editions"
+            echo "samsung_kmis=$kmis"
+            echo "samsung_make_args=$args"
+          } >> "$GITHUB_OUTPUT"
+          echo "Editions: $editions | Samsung module KMIs: ${kmis:-none}"
+
+      - name: Resolve version
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then VERSION="$INPUT_VERSION"; else VERSION="$REF_NAME"; fi
+          if ! [[ "$VERSION" =~ ^v[0-9]+(\.[0-9]+){0,3}([-+][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::'$VERSION' is not a valid version tag (expected something like v1.0.0)"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      # Tag before building so `git describe` gives the APK and the kernel the
+      # right version name. Tags pushed with GITHUB_TOKEN don't re-trigger this.
+      - name: Create tag
+        id: tag
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/$VERSION" >/dev/null; then
+            echo "::error::Tag $VERSION already exists. Pick a new version or delete the old tag."
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$VERSION" -m "MochiSU $VERSION"
+          git push origin "$VERSION"
+          echo "created=true" >> "$GITHUB_OUTPUT"
+
+  build-manager:
+    needs: prepare
+    uses: ./.github/workflows/build-manager.yml
+    with:
+      desktop_ksud: ${{ format('{0}', 'false') }}
+      editions: ${{ needs.prepare.outputs.editions }}
+      samsung_kmis: ${{ needs.prepare.outputs.samsung_kmis }}
+      samsung_make_args: ${{ needs.prepare.outputs.samsung_make_args }}
+    secrets: inherit
+
+  release:
+    needs:
+      - prepare
+      - build-manager
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v7
+      - name: Rename ksud
+        run: |
+          mkdir -p ksud
+          for dir in ./ksud-*; do
+              if [ -d "$dir" ]; then
+                 echo "----- Rename $dir -----"
+                 ksud_platform_name=$(basename "$dir")
+                 find "$dir" -type f -name "ksud" -path "*/release/*" | while read -r ksud_file; do
+                   if [ -f "$ksud_file" ]; then
+                     mv "$ksud_file" "ksud/$ksud_platform_name"
+                   fi
+                 done
+              fi
+          done
+
+      - name: Rename LKM artifacts
+        run: |
+          for f in ./*android*-lkm/*_kernelsu.ko; do
+            [ -f "$f" ] || continue
+            dir="${f%/*}"
+            base="${f##*/}"
+            arch="${dir#./}"
+            arch="${arch%%-*}"
+            mv "$f" "${dir}/${arch}_${base}"
+          done
+
+      - name: Zip AnyKernel3
+        run: |
+          for dir in AnyKernel3-*; do
+            if [ -d "$dir" ]; then
+              echo "----- Zip $dir -----"
+              (cd $dir && zip -r9 "$dir".zip ./* -x .git .gitignore ./*.zip && mv *.zip ..)
+            fi
+          done
+
+      - name: Zip WSA kernel
+        run: |
+          for dir in kernel-WSA-*; do
+            if [ -d "$dir" ]; then
+              echo "------ Zip $dir ----------"
+              (cd $dir && zip -r9 "$dir".zip ./* -x .git .gitignore ./*.zip && mv *.zip ..)
+            fi
+          done
+
+      - name: Zip ChromeOS ARCVM kernel
+        run: |
+          for dir in kernel-ARCVM-*; do
+            if [ -d "$dir" ]; then
+              echo "------ Zip $dir ----------"
+              (cd $dir && zip -r9 "$dir".zip ./* -x .git .gitignore ./*.zip && mv *.zip ..)
+            fi
+          done
+
+      - name: Display structure of downloaded files
+        run: ls -R
+
+      # Lets users check their download: sha256sum -c SHA256SUMS.txt
+      - name: Checksums
+        run: |
+          shopt -s nullglob
+          files=(manager/*.apk manager-spoofed/*.apk *android*-ksu-lkm/*_kernelsu.ko *android*-susfs-lkm/*_susfs_guard_lkm.ko AnyKernel3-*.zip kernel-WSA*.zip kernel-ARCVM*.zip ksud/ksud-*)
+          for f in "${files[@]}"; do
+            (cd "$(dirname "$f")" && sha256sum "$(basename "$f")")
+          done | sort -k2 > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      # The notes live in .github/release-notes/<edition>.md (English). Edit them there when a new phone test comes in.
+      # Kitsune has not been run on any phone and its notes say so.
+      - name: Compose release notes
+        env:
+          EDITIONS: ${{ needs.prepare.outputs.editions }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          EXTRA: ${{ inputs.notes }}
+        run: |
+          title="MochiSU $VERSION"
+          case "$EDITIONS" in
+            mochi)   tpl=mochi ;;
+            hoshi)   tpl=hoshi;   title="MochiSU Hoshi $VERSION" ;;
+            kitsune) tpl=kitsune; title="MochiSU Kitsune $VERSION (testing only)" ;;
+            *)       tpl="" ;;
+          esac
+          {
+            if [ -n "$EXTRA" ]; then printf '%s\n\n' "$EXTRA"; fi
+            if [ -n "$tpl" ]; then
+              sed "s/<version>/$VERSION/g" ".github/release-notes/$tpl.md"
+            else
+              echo "> **Pre-release.** Built editions: $EDITIONS. No phone test recorded for this combination."
+            fi
+          } > release-notes.md
+          echo "RELEASE_TITLE=$title" >> "$GITHUB_ENV"
+          cat release-notes.md
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.version }}
+          name: ${{ env.RELEASE_TITLE }}
+          prerelease: ${{ inputs.prerelease == true }}
+          generate_release_notes: true
+          body_path: release-notes.md
+          files: |
+            manager/*.apk
+            manager-spoofed/*.apk
+            *android*-ksu-lkm/*_kernelsu.ko
+            *android*-susfs-lkm/*_susfs_guard_lkm.ko
+            AnyKernel3-*.zip
+            boot-images-*/Image-*/*.img.gz
+            kernel-WSA*.zip
+            kernel-ARCVM*.zip
+            ksud/ksud-*
+            SHA256SUMS.txt
+
+  # If the build fails after we created the tag, remove it so the same version
+  # can simply be run again.
+  cleanup-tag:
+    needs:
+      - prepare
+      - build-manager
+      - release
+    if: failure() && needs.prepare.outputs.created_tag == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete tag of the failed release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: gh api -X DELETE "repos/${{ github.repository }}/git/refs/tags/$VERSION"

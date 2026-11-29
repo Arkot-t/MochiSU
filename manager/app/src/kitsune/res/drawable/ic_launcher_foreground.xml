@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kitsune, the mascot of the SuSFS edition: an orange fox with a ninja headband. Everything stays inside the 66x66 dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- ears -->
+    <path android:fillColor="#F4A259" android:strokeColor="#B4642A" android:strokeWidth="1.4"
+        android:pathData="M28,52 L30,24 L47,40 Z" />
+    <path android:fillColor="#F4A259" android:strokeColor="#B4642A" android:strokeWidth="1.4"
+        android:pathData="M80,52 L78,24 L61,40 Z" />
+    <path android:fillColor="#3A2A35" android:pathData="M32,47 L33,31 L42,40 Z" />
+    <path android:fillColor="#3A2A35" android:pathData="M76,47 L75,31 L66,40 Z" />
+    <!-- head -->
+    <path android:fillColor="#F4A259" android:strokeColor="#B4642A" android:strokeWidth="1.4"
+        android:pathData="M27,58 a27,22 0 1,0 54,0 a27,22 0 1,0 -54,0 Z" />
+    <!-- cream muzzle -->
+    <path android:fillColor="#FFF4E3" android:strokeColor="#B4642A" android:strokeWidth="1"
+        android:pathData="M28,60 Q36,78 54,79 Q72,78 80,60 Q72,66 54,64 Q36,66 28,60 Z" />
+    <!-- ninja headband -->
+    <path android:fillColor="#3A3A5E" android:pathData="M28,46 h52 v6 h-52 z" />
+    <path android:fillColor="#C9C3E6" android:strokeColor="#26264A" android:strokeWidth="0.9"
+        android:pathData="M49,43 h10 v12 h-10 z" />
+    <!-- determined eyes and nose -->
+    <path android:strokeColor="#2B2540" android:strokeWidth="2.4" android:strokeLineCap="round"
+        android:pathData="M38,60 Q42,56 46,60" />
+    <path android:strokeColor="#2B2540" android:strokeWidth="2.4" android:strokeLineCap="round"
+        android:pathData="M62,60 Q66,56 70,60" />
+    <path android:fillColor="#2B2540" android:pathData="M52,65 L56,65 L54,67.4 Z" />
+</vector>

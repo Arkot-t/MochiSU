@@ -1,0 +1,92 @@
+name: MochiSU Kitsune - APK (SuSFS edition) + optional kernel (one run)
+
+# One manual run: the MochiSU Kitsune app (SuSFS edition) and, optionally, a kernel built from source you point it at.
+# In this project SuSFS is loaded as the guard module from the app (Settings -> SuSFS), which every release APK already
+# bundles for each kernel generation; the Kitsune app adds the SuSFS status card on the home screen and its own look.
+# The kernel part is the same as the common edition (profile nongki). Samsung phones: use build-hoshi.yml.
+# Everything is a job of THIS run: the hosting account may be limited to one Actions run at a time.
+on:
+  workflow_dispatch:
+    inputs:
+      build_apk:
+        description: 'Build the MochiSU Kitsune app (signed with the key in the repository Secrets)'
+        required: false
+        type: boolean
+        default: true
+      build_kernel:
+        description: 'Also build a kernel zip (fill in the kernel fields below)'
+        required: false
+        type: boolean
+        default: false
+      kernel_repo:
+        description: 'Kernel source (owner/repo). Empty = use the archive URL'
+        required: false
+        type: string
+        default: ''
+      kernel_ref:
+        description: 'Branch, tag or commit'
+        required: false
+        type: string
+        default: ''
+      kernel_archive_url:
+        description: 'Or an https link to a .tar.gz/.tar.xz/.zip of the kernel source'
+        required: false
+        type: string
+        default: ''
+      kernel_subdir:
+        description: 'Folder inside the source that holds the kernel (empty = auto)'
+        required: false
+        type: string
+        default: ''
+      defconfig:
+        description: 'Defconfig'
+        required: false
+        type: string
+        default: ''
+      fragments:
+        description: 'Config fragments (space separated)'
+        required: false
+        type: string
+        default: ''
+      devices:
+        description: 'Device codename(s) the zip may be flashed on, comma separated'
+        required: false
+        type: string
+        default: ''
+      hook_mode:
+        description: 'auto | syscall-table | manual | kprobes'
+        required: false
+        type: choice
+        default: auto
+        options: [auto, syscall-table, manual, kprobes]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-kitsune
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    if: inputs.build_apk
+    uses: ./.github/workflows/build-manager.yml
+    with:
+      desktop_ksud: ${{ format('{0}', 'false') }}
+      editions: ${{ format('{0}', 'kitsune') }}
+    secrets: inherit
+
+  kernel:
+    if: inputs.build_kernel
+    uses: ./.github/workflows/build-kernel.yml
+    with:
+      kernel_repo: ${{ inputs.kernel_repo }}
+      kernel_ref: ${{ inputs.kernel_ref }}
+      kernel_archive_url: ${{ inputs.kernel_archive_url }}
+      kernel_subdir: ${{ inputs.kernel_subdir }}
+      defconfig: ${{ inputs.defconfig }}
+      fragments: ${{ inputs.fragments }}
+      devices: ${{ inputs.devices }}
+      hook_mode: ${{ inputs.hook_mode }}
+      profile: nongki
+      name: MochiSU Kitsune kernel
