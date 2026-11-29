@@ -4,7 +4,7 @@
     <string name="issue_report_body">Encountered a bug or have feedback?</string>
     <string name="issue_report_body_2">Report it as soon as possible!</string>
     <string name="issue_report_github">Report on GitHub</string>
-    <string name="issue_report_github_link" translatable="false">https://github.com/Cat-323/BakaSU-Next/issues</string>
+    <string name="issue_report_github_link" translatable="false">https://github.com/Arkot-t/MochiSU/issues</string>
     <string name="confirm">Confirm</string>
     <string name="app_name" translatable="false">MochiSU</string>
     <string name="home">Home</string>

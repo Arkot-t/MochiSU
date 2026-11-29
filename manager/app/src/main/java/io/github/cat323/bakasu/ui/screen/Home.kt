@@ -1155,8 +1155,8 @@ fun ContributorsCard() {
 
     val bakasuTeam = listOf(
         Contributor(
-            login = "cat-323",
-            githubUrl = "https://github.com/Cat-323/BakaSU-Next",
+            login = "Arkot-t",
+            githubUrl = "https://github.com/Arkot-t/MochiSU",
             role = stringResource(R.string.contributor_bakasu_maintainer),
         ),
     )
