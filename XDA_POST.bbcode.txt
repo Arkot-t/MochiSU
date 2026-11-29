@@ -1,0 +1,63 @@
+[SIZE=5][B][KERNEL][ROOT] MochiSU Hoshi for Galaxy A06 4G (SM-A065M) - KernelSU-based root built into the kernel[/B][/SIZE]
+
+[B]Status: EXPERIMENTAL.[/B] Tested by me on one phone only: SM-A065M, firmware A065MUBUBCZD2. Flash at your own risk.
+
+[SIZE=4][B]What is this?[/B][/SIZE]
+Samsung's own open-source A065 kernel (Linux 6.6.56, MT6768) with the [B]MochiSU[/B] root driver compiled in (CONFIG_KSU=y). Root modules on the stock GKI kernel of this phone end in a boot loop (Samsung RKP/RDP; same report in tiann/KernelSU issue #3500), so the driver has to be inside the kernel. This is that kernel.
+
+[SIZE=4][B]Features[/B][/SIZE]
+[LIST]
+[*]Root from a driver built into the kernel: nothing to load at boot
+[*]Only the MochiSU / MochiSU Hoshi manager signed with the project key is accepted (certificate SHA-256 pinned in the kernel)
+[*]Samsung KDP / RKP / DEFEX compatibility layer that does not fail on kernels without them
+[*]Kernel and app report the same version (v0.2.1, number 35010)
+[*]Kernel name suffix -Hoshi; stock vendor modules still load (Wi-Fi, camera, etc. worked on my unit)
+[*]Full source, GPL-2.0, buildable by you
+[/LIST]
+Not included: SUSFS.
+
+[SIZE=4][B]What I tested / did not[/B][/SIZE]
+[LIST]
+[*][B]Tested:[/B] an earlier build booted on my SM-A065M first try, no bootloop, manager showed Working, root worked, Wi-Fi and camera worked.
+[*][B]Built and checked in the image, but not yet tested on a phone:[/B] the latest build (driver 0.2.1). [I will update this line after flashing it.]
+[*][B]Not tested:[/B] other A06 variants/firmware, battery, long-term stability, SELinux denials.
+[/LIST]
+
+[SIZE=4][B]Requirements[/B][/SIZE]
+[LIST]
+[*]Galaxy A06 4G SM-A065M (MT6768). Other variants: untested, do not flash.
+[*]Unlocked bootloader. Samsung stock firmware (BL/AP/CP/CSC) for your exact model downloaded, and a full backup.
+[*]Odin on a PC.
+[/LIST]
+
+[SIZE=4][B]Install[/B][/SIZE]
+[LIST=1]
+[*]Download the kernel image (or build it from source). Because boot images are firmware-specific, use [B]your own stock boot.img[/B] and put the kernel in it with repack_boot.py (in the main branch of the repo, scripts/kernel-build/). It keeps Samsung's header and AVB footer.
+[*]Flash the resulting boot.tar in the [B]AP[/B] slot of Odin.
+[*]Install the MochiSU Hoshi app from the releases page. It should show "Working".
+[/LIST]
+[B]Go back:[/B] flash your original stock boot.img (tar, AP slot) or the full stock firmware.
+
+[SIZE=4][B]Downloads and source[/B][/SIZE]
+[LIST]
+[*]Kernel source (branch a06-kernel): https://github.com/Arkot-t/MochiSU/tree/a06-kernel
+[*]Manager apps / releases: https://github.com/Arkot-t/MochiSU/releases
+[*]Notes with exactly what was tested: MOCHISU_A06.md in the same branch
+[/LIST]
+
+[SIZE=4][B]Credits[/B][/SIZE]
+[LIST]
+[*]Samsung Electronics (A065 open-source kernel, GPL-2.0)
+[*]MediaTek (kernel_device_modules, MT6768 platform, GPL-2.0)
+[*]Google / AOSP (common kernel, Kleaf, toolchain)
+[*]tiann / KernelSU and the KernelSU Next contributors
+[*]Ben2557 (Samsung KDP/RKP/DEFEX compatibility layer)
+[*]MochiSU project: Arkot-t (maintainer, testing on the device)
+[*]Claude, AI assistant by Anthropic (code, CI and documentation help)
+[/LIST]
+The starting kernel tree had been prepared by another developer whose repository was deleted and could not be found; see ORIGINAL_DEV_NOTICE.md. If that is you, please contact me and I will credit you.
+
+[SIZE=4][B]Disclaimer[/B][/SIZE]
+Flashing a custom kernel can brick or bootloop your phone, trip Knox and void the warranty. I am not responsible for anything that happens to your device.
+
+[B]XDA Developer Database[/B] / [B]Source[/B]: see links above. Kernel: Linux 6.6.56, Android 15, MT6768. Version: MochiSU 0.2.1.
