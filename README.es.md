@@ -95,7 +95,7 @@ Reinicia y abre la app: debe decir **Funcionando** y mostrar **Firma del gestor:
 
 ## 🧪 Estado: qué está y qué no está verificado
 
-Probado por el responsable, un dispositivo de cada tipo. "Verificado" significa que se vio funcionando en ese teléfono, no que se haya probado a gran escala. Las apps v0.2 de las tres ediciones se instalaron después en los teléfonos del responsable y funcionaron.
+Probado por el responsable, un dispositivo de cada tipo. "Verificado" significa que se vio funcionando en ese teléfono, no que se haya probado a gran escala. Las apps v0.2.0 de las tres ediciones se instalaron después en los teléfonos del responsable y funcionaron.
 
 | Teléfono | Qué se probó | Resultado |
 | --- | --- | --- |
