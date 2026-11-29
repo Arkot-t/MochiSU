@@ -12,7 +12,7 @@ on:
         description: "Which app(s) to build, space separated: 'mochi' (any phone), 'hoshi' (Samsung), 'kitsune' (SuSFS)"
         required: false
         type: string
-        default: 'mochi hoshi kitsune'
+        default: 'hoshi'
       samsung_kmis:
         description: "KMIs whose loadable module is built with samsung_make_args (the others are built plain)"
         required: false
@@ -155,7 +155,7 @@ jobs:
 
       - name: Build with Gradle
         env:
-          EDITIONS: ${{ inputs.editions || 'mochi hoshi kitsune' }}
+          EDITIONS: ${{ inputs.editions || 'hoshi' }}
         run: |
           TASKS=""
           for e in $EDITIONS; do
