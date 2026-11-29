@@ -96,15 +96,6 @@ jobs:
           chmod +x spoof
           ./spoof
 
-      - name: Setup need_upload
-        id: need_upload
-        run: |
-          if [ ! -z "${{ secrets.BOT_TOKEN }}" ]; then
-            echo "UPLOAD=true" >> $GITHUB_OUTPUT
-          else
-            echo "UPLOAD=false" >> $GITHUB_OUTPUT
-          fi
-
       - name: Write key
         run: |
           if [ ! -z "${{ secrets.KEYSTORE }}" ]; then
@@ -170,7 +161,7 @@ jobs:
 
       # The kernel only trusts the certificate pinned in kernel/Kbuild. Refuse to
       # publish a manager signed with anything else (e.g. missing KEYSTORE secrets).
-      - name: Verify BakaSU signature
+      - name: Verify MochiSU signature
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -186,7 +177,7 @@ jobs:
           KEY_SHA=$(keytool -exportcert -keystore key.jks -alias "$KEY_ALIAS" -storepass "$KEYSTORE_PASSWORD" 2>/dev/null | sha256sum | cut -d' ' -f1)
           echo "KEYSTORE secret certificate SHA-256: $KEY_SHA"
           if [ "$KEY_SHA" != "$EXPECTED" ]; then
-            echo "::error::The KEYSTORE secret is not the BakaSU key pinned in kernel/Kbuild (or KEY_ALIAS/KEYSTORE_PASSWORD are wrong). Re-check the four secrets, or run scripts/bakasu-keygen.sh apply with your key."
+            echo "::error::The KEYSTORE secret is not the MochiSU key pinned in kernel/Kbuild (or KEY_ALIAS/KEYSTORE_PASSWORD are wrong). Re-check the four secrets, or run scripts/bakasu-keygen.sh apply with your key."
             exit 1
           fi
 
@@ -212,7 +203,7 @@ jobs:
               echo "::error::$apk is signed with '${ACTUAL:-unknown}' but kernel/Kbuild expects $EXPECTED. See the apksigner output above."
               exit 1
             fi
-            echo "$apk: signed with the BakaSU release key"
+            echo "$apk: signed with the MochiSU release key"
           done
 
       # One flat folder, so artifacts and releases list the APKs side by side
@@ -232,32 +223,3 @@ jobs:
         with:
           name: ${{ matrix.spoofed && 'mappings-spoofed' || 'mappings' }}
           path: "manager/app/build/outputs/mapping/release/"
-
-      - name: Bot session cache
-        if: steps.need_upload.outputs.UPLOAD == 'true'
-        id: bot_session_cache
-        uses: actions/cache@v4
-        with:
-          path: scripts/ksubot.session
-          key: ${{ runner.os }}-bot-session
-
-      - name: Upload to telegram
-        if: steps.need_upload.outputs.UPLOAD == 'true'
-        env:
-          API_ID: ${{ secrets.API_ID }}
-          API_HASH: ${{ secrets.API_HASH }}
-          CHAT_ID: ${{ secrets.CHAT_ID }}
-          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          MESSAGE_THREAD_ID: ${{ secrets.MESSAGE_THREAD_ID }}
-          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
-          COMMIT_URL: ${{ github.event.head_commit.url }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          TITLE: ${{ matrix.spoofed && 'Release Manager Build (Spoofed)' || 'Release Manager Build (Normal)' }}
-          BRANCH: ${{ github.ref_name }}
-        run: |
-          if [ ! -z "${{ secrets.BOT_TOKEN }}" ]; then
-            export VERSION=$(git rev-list --count HEAD)
-            APK=$(find ./app/build/outputs/apk -path "*/release/*" -name "*.apk")
-            pip3 install telethon
-            python3 $GITHUB_WORKSPACE/scripts/ksunextbot.py $APK
-          fi

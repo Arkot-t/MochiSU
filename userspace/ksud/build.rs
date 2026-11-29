@@ -23,6 +23,17 @@ fn get_git_version() -> Result<(u32, String), std::io::Error> {
     // MochiSU base (upstream: 30000), keep in sync with manager and kernel/Kbuild
     let version_code = 35000 + version_code;
 
+    // MochiSU: the release number lives in the VERSION file at the repository root.
+    // Fall back to git only when that file is not there.
+    let manifest_dir = env::var("CARGO_MANIFEST_DIR").unwrap_or_default();
+    let version_file = Path::new(&manifest_dir).join("../../VERSION");
+    println!("cargo:rerun-if-changed={}", version_file.display());
+    if let Ok(text) = fs::read_to_string(&version_file) {
+        let text = text.trim();
+        if !text.is_empty() {
+            return Ok((version_code, text.trim_start_matches('v').to_string()));
+        }
+    }
     let version_name = String::from_utf8(
         Command::new("git")
             .args(["describe", "--tags", "--always"])

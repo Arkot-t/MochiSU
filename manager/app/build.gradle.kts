@@ -25,8 +25,10 @@ val expectedSignatureHash: String = (project.findProperty("KSU_NEXT_MANAGER_HASH
         ?.groupValues?.get(1)?.lowercase()
     ?: ""
 
-// GitHub repository the in-app updater checks for new releases ("" = updater off). Pass -PBAKASU_UPDATE_REPO=owner/repo.
-val updateRepo: String = (project.findProperty("BAKASU_UPDATE_REPO") as String?) ?: ""
+// The GitHub repository the project lives in: the app links to it as its source code, and its releases feed the in-app
+// updater. Override with -PMOCHISU_REPO=owner/repo when you publish a fork; pass -PBAKASU_UPDATE_REPO= (empty) to turn the updater off.
+val sourceRepo: String = (project.findProperty("MOCHISU_REPO") as String?) ?: "Arkot-t/MochiSU"
+val updateRepo: String = (project.findProperty("BAKASU_UPDATE_REPO") as String?) ?: sourceRepo
 
 apksign {
     storeFileProperty = "KEYSTORE_FILE"
@@ -49,6 +51,7 @@ android {
     defaultConfig {
         buildConfigField("String", "EXPECTED_SIGNATURE_SHA256", "\"$expectedSignatureHash\"")
         buildConfigField("String", "UPDATE_REPO", "\"$updateRepo\"")
+        buildConfigField("String", "SOURCE_URL", "\"https://github.com/$sourceRepo\"")
     }
 
     // Three apps from one codebase: MochiSU (any phone), MochiSU Hoshi (Samsung edition) and MochiSU Kitsune (SuSFS). Same signing key,

@@ -7,9 +7,8 @@
 | `main` | **MochiSU** (Mochi): the common edition, for any phone | [`build-mochisu.yml`](../.github/workflows/build-mochisu.yml): app `app.mochisu` + a kernel from the source you give it |
 | `hoshi` | **MochiSU Hoshi** (Hoshi): the Samsung edition | [`build-hoshi.yml`](../.github/workflows/build-hoshi.yml): app `app.mochisu.hoshi` + a Samsung kernel |
 | `susfs` | **MochiSU Kitsune** (Kitsune): the SuSFS edition | [`build-kitsune.yml`](../.github/workflows/build-kitsune.yml): app `app.mochisu.kitsune` (+ optional kernel) |
-| `a06-kernel` | A private working branch: the Galaxy A06 (A065) kernel with the driver integrated. Own history; it is not a manager branch | built outside CI, see its `BAKASU_NEXT.md` |
 
-## Why two branches for one codebase
+## Why three branches for one codebase
 
 When something breaks only on a Samsung, the first question is whether the fault is in the Samsung part or in the shared part. Two
 editions make that answerable: the Samsung code is compiled out of the common edition (`CONFIG_KSU_SAMSUNG_*`,
@@ -24,7 +23,7 @@ narrows a problem down without proving it.
 * A change to shared code goes to `main` first and is merged into `hoshi` and `susfs`. Never merge `hoshi` or `susfs` into `main`
   (GitHub offers a *Compare & pull request* button after a push; do not press it for these branches).
 * Anything Samsung-specific lives behind the Kconfig options above.
-* Each edition gets its own tags (`core-vX.Y.Z`, `hoshi-vX.Y.Z`) and stays a pre-release until a phone test passes.
+* Each edition gets its own tag, `v<VERSION>-<edition>` (for example `v0.2.1-hoshi`), and the number has to match the `VERSION` file. An edition that has not been tried on a phone is released as a pre-release.
 
 ## The mascots by edition
 

@@ -64,6 +64,8 @@ fun buildDiagnosticsReport(context: Context): String {
     sb.appendLine("device: ${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})")
     sb.appendLine("android: ${Build.VERSION.RELEASE} (sdk ${Build.VERSION.SDK_INT}), abi ${Build.SUPPORTED_ABIS.firstOrNull()}")
     sb.appendLine("kernel: ${System.getProperty("os.version")}")
+    val driver = runCatching { "${Natives.getVersionTag() ?: "not reported"} (${Natives.version})" }.getOrElse { "unavailable" }
+    sb.appendLine("driver in the kernel: $driver")
     val kernelEdition = runCatching {
         if (Edition.isHoshiKernel) "hoshi (Samsung layers: ${Edition.hoshiLayers.ifEmpty { "none reported" }})" else "mochi / not reported"
     }.getOrElse { "unavailable" }
@@ -88,9 +90,9 @@ fun buildDiagnosticsReport(context: Context): String {
     )
     if (size != null && size > 1024) {
         sb.appendLine(
-            "note: this certificate is $size bytes. MochiSU kernels and modules built before v1.1.2 " +
+            "note: this certificate is $size bytes. Kernels and modules built before the 8192-byte certificate fix " +
                 "refuse certificates over 1024 bytes, so they never recognise this app (it shows as " +
-                "\"Not installed\"). Use a kernel or module from v1.1.2 or newer."
+                "\"Not installed\"). Use a kernel or module built from this repository's current release."
         )
     }
     val boot = BootloaderInfo.read()

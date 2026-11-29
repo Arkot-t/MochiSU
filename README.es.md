@@ -76,7 +76,7 @@ Detalles: [docs/BRANCHES.md](docs/BRANCHES.md).
 
 ## 📥 Instalación
 
-1. **Instala la app.** Descarga `MochiSU_*-release.apk` (cualquier teléfono) o `MochiSU_Hoshi_*-release.apk` (Samsung) desde la página de Releases de este repositorio. No la `spoofed`, salvo que sepas que necesitas un nombre de paquete aleatorio.
+1. **Instala la app.** Descarga `MochiSU_*-release.apk` (cualquier teléfono) o `MochiSU_Hoshi_*-release.apk` (Samsung) desde la [página de Releases](https://github.com/Arkot-t/MochiSU/releases). No la `spoofed`, salvo que sepas que necesitas un nombre de paquete aleatorio.
 2. **Averigua la versión de tu kernel** en *Ajustes → Acerca del teléfono → Información del software → Versión del kernel* (por ejemplo `5.15.x-android14` es el KMI `android14-5.15`).
 3. **Instala la parte del kernel.** Elige la fila que corresponda a tu teléfono:
 
@@ -95,7 +95,7 @@ Reinicia y abre la app: debe decir **Funcionando** y mostrar **Firma del gestor:
 
 ## 🧪 Estado: qué está y qué no está verificado
 
-Probado por el responsable, un dispositivo de cada tipo. "Verificado" significa que se vio funcionando en ese teléfono, no que se haya probado a gran escala.
+Probado por el responsable, un dispositivo de cada tipo. "Verificado" significa que se vio funcionando en ese teléfono, no que se haya probado a gran escala. Las apps v0.2 de las tres ediciones se instalaron después en los teléfonos del responsable y funcionaron.
 
 | Teléfono | Qué se probó | Resultado |
 | --- | --- | --- |
@@ -105,7 +105,7 @@ Probado por el responsable, un dispositivo de cada tipo. "Verificado" significa 
 
 | Aún sin verificar |
 | --- |
-| **MochiSU Kitsune** (la edición SuSFS) no se ha probado en ningún teléfono. Sigue como pre-release "solo pruebas". |
+| Qué hace SuSFS en cada teléfono (**MochiSU Kitsune**). La app se instaló y funcionó, pero el comportamiento de SuSFS depende del kernel y no se verificó. |
 | Cualquier otro teléfono o ROM: otros modelos Samsung, otras marcas, otras versiones de kernel. |
 | Estabilidad durante días y semanas, impacto en batería y rendimiento. |
 | Qué cambia de verdad la capa Samsung (KDP / RKP / DEFEX) en cada teléfono. Está compilada y los teléfonos arrancan, pero no se midió su efecto. |
@@ -160,7 +160,7 @@ cd manager
 ./gradlew assembleMochiRelease assembleHoshiRelease \
   -PKEYSTORE_FILE=/ruta/clave.jks -PKEYSTORE_PASSWORD=... -PKEY_ALIAS=... -PKEY_PASSWORD=...
 ```
-`-PBAKASU_UPDATE_REPO=owner/repo` indica dónde busca versiones el actualizador de la app; vacío (por defecto) lo desactiva.
+El número de versión está en el archivo `VERSION` de la raíz; la app, `ksud` y el driver del kernel lo muestran, y el workflow de release comprueba que la etiqueta coincida. La app enlaza a `https://github.com/Arkot-t/MochiSU` como código fuente y su actualizador lee los releases de este repositorio. Para un fork usa `-PMOCHISU_REPO=owner/repo`; `-PBAKASU_UPDATE_REPO=` (vacío) desactiva el actualizador.
 
 ### Mascotas
 El arte se genera con [`tools/make_mascots.py`](tools/make_mascots.py). Las versiones dentro de la app son código de Compose Canvas en `BakaMascot.kt` y dibujos vectoriales en `manager/app/src/hoshi/res/drawable`.

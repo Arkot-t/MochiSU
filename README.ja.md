@@ -75,7 +75,7 @@ Samsung 用のビルドプロファイル、Samsung 互換レイヤー (KDP / RK
 
 ## 📥 インストール
 
-1. **アプリを入れる。** このリポジトリの Releases ページから `MochiSU_*-release.apk` (すべての端末) または `MochiSU_Hoshi_*-release.apk` (Samsung) をダウンロードします。ランダムなパッケージ名が必要だと分かっている場合を除き、`spoofed` は選ばないでください。
+1. **アプリを入れる。** [Releases ページ](https://github.com/Arkot-t/MochiSU/releases)から `MochiSU_*-release.apk` (すべての端末) または `MochiSU_Hoshi_*-release.apk` (Samsung) をダウンロードします。ランダムなパッケージ名が必要だと分かっている場合を除き、`spoofed` は選ばないでください。
 2. **カーネルのバージョンを確認する。** *設定 → 端末情報 → ソフトウェア情報 → カーネルバージョン* (たとえば `5.15.x-android14` は KMI `android14-5.15`)。
 3. **カーネル側を入れる。** お使いの端末に合う行を選びます。
 
@@ -94,7 +94,7 @@ Samsung 用のビルドプロファイル、Samsung 互換レイヤー (KDP / RK
 
 ## 🧪 状況: 何を確認し、何を確認していないか
 
-メンテナーが、種類ごとに 1 台ずつ試しました。「確認済み」とは、その端末で動くのを見たという意味で、大規模にテストしたわけではありません。
+メンテナーが、種類ごとに 1 台ずつ試しました。「確認済み」とは、その端末で動くのを見たという意味で、大規模にテストしたわけではありません。 v0.2 の 3 つのエディションのアプリは、その後メンテナーの端末にインストールされ、動作しました。
 
 | 端末 | 試した内容 | 結果 |
 | --- | --- | --- |
@@ -104,7 +104,7 @@ Samsung 用のビルドプロファイル、Samsung 互換レイヤー (KDP / RK
 
 | まだ未確認 |
 | --- |
-| **MochiSU Kitsune** (SuSFS エディション) はどの端末でも試していません。「テスト専用」のプレリリースのままです。 |
+| 各端末での SuSFS の実際の動作 (**MochiSU Kitsune**)。アプリはインストールされ動作しましたが、SuSFS の挙動はカーネルに依存し、検証していません。 |
 | 他の端末や ROM。上記以外の Samsung 機種、他社の端末、他のカーネルバージョン。 |
 | 数日〜数週間の安定性、バッテリーや性能への影響。 |
 | Samsung レイヤー (KDP / RKP / DEFEX) が各端末で実際に何を変えるか。組み込まれていて端末は起動しますが、効果は測っていません。 |
@@ -159,7 +159,7 @@ cd manager
 ./gradlew assembleMochiRelease assembleHoshiRelease \
   -PKEYSTORE_FILE=/path/key.jks -PKEYSTORE_PASSWORD=... -PKEY_ALIAS=... -PKEY_PASSWORD=...
 ```
-`-PBAKASU_UPDATE_REPO=owner/repo` はアプリ内アップデーターが探すリポジトリを指定します。空 (既定) の場合はアップデーターが無効になります。
+バージョン番号はリポジトリのルートにある `VERSION` ファイルにあり、アプリ・`ksud`・カーネルドライバーがそれを表示し、リリースのワークフローはタグが一致することを確認します。アプリはソースコードとして `https://github.com/Arkot-t/MochiSU` にリンクし、アプリ内アップデーターはこのリポジトリのリリースを読みます。フォークでは `-PMOCHISU_REPO=owner/repo` を渡し、`-PBAKASU_UPDATE_REPO=` (空) でアップデーターを無効にできます。
 
 ### マスコット
 絵は [`tools/make_mascots.py`](tools/make_mascots.py) で生成します。アプリ内のものは `BakaMascot.kt` の Compose Canvas コードと、`manager/app/src/hoshi/res/drawable` のベクター画像です。
