@@ -9,7 +9,7 @@ Kernel-based root for Android, for **any phone**.
 | Poco F1 (LineageOS 22.2, kernel 4.9) | full kernel with the legacy driver | boots, **Working**, `su` gives `uid=0` |
 | Galaxy A06 and A56 | with the Hoshi app, see its release | **Working** |
 
-The <number> apps were installed and worked on the maintainer's phones. MochiSU does **not** hide root from other apps.
+The 0.2.0 apps of all three editions were installed and worked on the maintainer's phones. At release time, <number> itself had not been tried on a phone. MochiSU does **not** hide root from other apps.
 
 ## Install
 

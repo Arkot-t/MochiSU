@@ -9,7 +9,7 @@ The Samsung edition of MochiSU: the same app plus the Samsung layer (KDP / RKP /
 | Galaxy A06 4G (`SM-A065M`, `android15-6.6.56`) | **full kernel** flashed with Odin | boots, **Working**, root, modules load, Wi-Fi and camera normal |
 | Galaxy A56 (`android15-6.6`) | Samsung-variant module loaded in RAM | **Working**, modules run (temporary: gone after a reboot) |
 
-The <number> apps were installed and worked on the maintainer's phones. MochiSU does **not** hide root from other apps.
+The 0.2.0 apps of all three editions were installed and worked on the maintainer's phones. At release time, <number> itself had not been tried on a phone. MochiSU does **not** hide root from other apps.
 
 > **On a Samsung use the full kernel or the Hoshi module.** The generic `android15-6.6` module rebooted the Galaxy A56, so in this release that module is the Samsung variant. The modules for other kernel versions are generic and have not been tried on a Samsung phone, where RKP may reboot it.
 

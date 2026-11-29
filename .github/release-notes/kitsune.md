@@ -4,7 +4,7 @@ The same app as MochiSU plus a SuSFS status card on the home screen and the SuSF
 
 ## Tested
 
-The <number> app was installed and worked on the maintainer's phones. What SuSFS does on a given phone depends on its kernel and has not been verified here. MochiSU does **not** hide root from other apps.
+The 0.2.0 apps of all three editions were installed and worked on the maintainer's phones. At release time, <number> itself had not been tried on a phone. What SuSFS does on a given phone depends on its kernel and has not been verified here. MochiSU does **not** hide root from other apps.
 
 ## Install
 
