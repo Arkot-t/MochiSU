@@ -10,7 +10,10 @@
 
 // copy_to_kernel_nofault() was introduced in 5.8; before that it was
 // named probe_kernel_write()
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0)
+// Some 4.19 trees (e.g. 4.19.325 of the Poco F1 kernels) already carry a backport of
+// copy_to_kernel_nofault(): Kbuild defines KSU_HAVE_COPY_TO_KERNEL_NOFAULT then, and a
+// macro of the same name would break the declaration in <linux/uaccess.h>.
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0) && !defined(KSU_HAVE_COPY_TO_KERNEL_NOFAULT)
 #define copy_to_kernel_nofault(dst, src, size)                                 \
 	probe_kernel_write((dst), (src), (size))
 #endif
@@ -74,6 +77,14 @@ unsigned long phys_from_virt(unsigned long addr, int *err)
 #else
     pud = pud_offset(pgd, addr);
 #endif
+#if !defined(pud_leaf) && defined(pud_sect)
+    // 4.x arm64 has no pud_leaf(): a 1 GB block is recognised with pud_sect(), and
+    // pud_bad() below would reject it
+    if (!pud_none(*pud) && pud_sect(*pud)) {
+        pr_debug("Address 0x%lx maps to a PUD-level section\n", addr);
+        return __pud_to_phys(*pud) + ((addr & ~PUD_MASK));
+    }
+#endif
     if (pud_none(*pud) || pud_bad(*pud))
         goto fail;
     pr_debug("pud of 0x%lx p=0x%lx v=0x%lx", addr, (uintptr_t)pud,
@@ -91,6 +102,16 @@ unsigned long phys_from_virt(unsigned long addr, int *err)
 #if defined(pmd_leaf)
     if (pmd_leaf(*pmd)) {
         pr_debug("Address 0x%lx maps to a PMD-level huge page\n", addr);
+        return __pmd_to_phys(*pmd) + ((addr & ~PMD_MASK));
+    }
+#endif
+
+#if !defined(pmd_leaf) && defined(pmd_sect)
+    // 4.x arm64 has no pmd_leaf(): a 2 MB block (the kernel image can be mapped like that,
+    // sys_call_table included) is recognised with pmd_sect(). Without this it fell into
+    // pmd_bad() below and the table hook failed with "failed to find phy addr".
+    if (!pmd_none(*pmd) && pmd_sect(*pmd)) {
+        pr_debug("Address 0x%lx maps to a PMD-level section\n", addr);
         return __pmd_to_phys(*pmd) + ((addr & ~PMD_MASK));
     }
 #endif

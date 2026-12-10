@@ -74,7 +74,15 @@ ifneq ($(wildcard $(KSU_UAPI_INC)/linux/unistd.h),)
 kernelsu-objs += preinit/preinit.o
 kernelsu-objs += preinit/blob.o
 
-KSU_RUNNER_CFLAGS := $(CLANG_FLAGS) -std=gnu11 -Os -Wall \
+# Some older Android kernels append CLANG_FLAGS to KBUILD_CFLAGS without exporting it to sub-makes, which
+# produced an x86_64 runner.elf for an arm64 kernel on an x86_64 host. Recover the target and toolchain flags
+# from KBUILD_CPPFLAGS / KBUILD_CFLAGS when CLANG_FLAGS is empty.
+# Fix taken from BakaSU (Baka-SU/BakaSU #688, by seriaTvT), GPL-2.0.
+KSU_RUNNER_TARGET_FLAGS := $(if $(strip $(CLANG_FLAGS)),$(CLANG_FLAGS), \
+	$(filter --target=% --prefix=% --gcc-toolchain=% --sysroot=%, \
+		$(KBUILD_CPPFLAGS) $(KBUILD_CFLAGS)))
+
+KSU_RUNNER_CFLAGS := $(KSU_RUNNER_TARGET_FLAGS) -std=gnu11 -Os -Wall \
 	-nostdinc -isystem $(shell $(CC) -print-file-name=include) \
 	-I$(KSU_KERNEL_DIR)/preinit/runner/nolibc -I$(KSU_UAPI_INC) \
 	-iquote $(KSU_KERNEL_DIR)/include \
@@ -95,9 +103,19 @@ endif
 KSU_RUNNER_LDFLAGS := -static -nostdlib -e _start --gc-sections -s \
 	-z max-page-size=0x10000 -z noseparate-code
 
+# ld.gold does not know '-z noseparate-code': fall back to ld.lld, or to the cross ld.
+# Fix taken from BakaSU (Baka-SU/BakaSU #690, by ketikai), GPL-2.0.
+ifneq ($(shell $(LD) -z noseparate-code -v 2>/dev/null),)
+KSU_RUNNER_LD := $(LD)
+else ifneq ($(LLVM),)
+KSU_RUNNER_LD := ld.lld
+else
+KSU_RUNNER_LD := $(CROSS_COMPILE)ld
+endif
+
 quiet_cmd_ksu_runner = RUNNER  $@
       cmd_ksu_runner = $(CC) $(KSU_RUNNER_CFLAGS) -c -o $@.o $< && \
-		$(LD) $(KSU_RUNNER_LDFLAGS) -o $@ $@.o && \
+		$(KSU_RUNNER_LD) $(KSU_RUNNER_LDFLAGS) -o $@ $@.o && \
 		rm -f $@.o
 
 $(obj)/preinit/runner.elf: $(KSU_KERNEL_DIR)/preinit/runner/runner.c \
@@ -334,6 +352,11 @@ $(shell sed -i '/#endif \/\* _SELINUX_OBJSEC_H_ \*\//i\static inline struct task
 endif
 
 # SELinux drivers check
+# Kernels that already declare copy_to_kernel_nofault() (backported to some 4.19 trees): hook/patch_memory.c must not redefine it
+ifeq ($(shell grep -q "copy_to_kernel_nofault" $(srctree)/include/linux/uaccess.h 2>/dev/null; echo $$?),0)
+ccflags-y += -DKSU_HAVE_COPY_TO_KERNEL_NOFAULT
+endif
+
 ifeq ($(shell grep -q "current_sid(void)" $(srctree)/security/selinux/include/objsec.h; echo $$?),0)
 ccflags-y += -DKSU_COMPAT_HAS_CURRENT_SID
 endif
