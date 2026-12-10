@@ -150,7 +150,7 @@ jobs:
           [ -z "$I_BOOT_URL" ] || [[ "$I_BOOT_URL" =~ $url_rx ]] || fail "stock_boot_url must be a plain https URL"
           [ -z "$I_BOOT_SHA" ] || [[ "$I_BOOT_SHA" =~ ^[0-9a-fA-F]{64}$ ]] || fail "stock_boot_sha256 must be 64 hex characters"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # the driver version is 35000 + commit count
 
@@ -319,7 +319,7 @@ jobs:
             echo "Keep your original image to restore."
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !inputs.compile_check_only }}
         with:
           name: kernel-${{ github.run_number }}
