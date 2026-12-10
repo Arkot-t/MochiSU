@@ -68,6 +68,10 @@ with that toolchain (found by trying versions from the newest down):
 | Activity Compose | 1.10.1 | 1.13.0 | 1.13.0 |
 | WebKit | 1.14.0 | 1.18.0 | 1.18.0 |
 | kotlinx-coroutines | 1.10.2 | 1.11.0 | 1.11.0 |
+| Kotlin | 2.2.0 | 2.5.0 | 2.5.0 |
+| KSP | 2.2.0-2.0.2 | 2.3.15 | 2.3.15 |
+
+Kotlin 2.5 no longer accepts two things in `manager/app/build.gradle.kts`: `kotlinOptions { jvmTarget }` (now `kotlin { compilerOptions { jvmTarget } }`) and the manual `kotlin.sourceSets { srcDir("build/generated/ksp/...") }` (KSP registers its output itself). Both were changed. The plugin `org.jetbrains.kotlin.android` prints a deprecation notice because AGP 9 builds Kotlin in; that goes away with the AGP 9 migration below.
 
 **Not raised, and why:** Compose BOM 2026.08 and later, Navigation 2.10 and Lifecycle 2.11 require **compileSdk 37 and AGP 9.1 or
 newer**, and the new Material 3 removes `MenuAnchorType`, which two of our screens use. That is a migration of its own and needs the
@@ -106,7 +110,7 @@ On 2026-12-10, in a local container:
   symbol check cannot pass without a fully built kernel.
 * `kernel-legacy/` compiled against Linux 4.19.325 (the Poco F1 kernel of PixelOS).
 * `ksud` type-checks for `aarch64-linux-android` (`cargo check`).
-* The manager builds for all three editions (Hoshi, Mochi, Kitsune) and its 3 unit tests pass.
+* The manager builds for all three editions (Hoshi, Mochi, Kitsune) as debug, Hoshi also as a minified (R8) release, and its 3 unit tests pass.
 * `scripts/kernel-build/check_uapi.py` (driver and app speak the same protocol) passes for both drivers.
 
 **Not checked:** nothing here was run on a phone. A clean build and a clean merge do not show that root works, that SuSFS hides what

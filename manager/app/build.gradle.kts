@@ -2,6 +2,7 @@
 
 import com.android.build.gradle.internal.api.BaseVariantOutputImpl
 import com.android.build.gradle.tasks.PackageAndroidArtifact
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.agp.app)
@@ -35,6 +36,12 @@ apksign {
     storePasswordProperty = "KEYSTORE_PASSWORD"
     keyAliasProperty = "KEY_ALIAS"
     keyPasswordProperty = "KEY_PASSWORD"
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_21)
+    }
 }
 
 android {
@@ -87,10 +94,6 @@ android {
         prefab = true
     }
 
-    kotlinOptions {
-        jvmTarget = "21"
-    }
-
     packaging {
         jniLibs {
             useLegacyPackaging = true
@@ -121,11 +124,6 @@ android {
                 else -> "MochiSU"
             }
             output.outputFileName = "${prefix}_${managerVersionName}_${managerVersionCode}-${buildType.name}.apk"
-        }
-        kotlin.sourceSets {
-            getByName(name) {
-                kotlin.srcDir("build/generated/ksp/$name/kotlin")
-            }
         }
     }
 
