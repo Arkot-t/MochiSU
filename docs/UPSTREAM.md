@@ -76,8 +76,10 @@ Kotlin 2.5 no longer accepts two things in `manager/app/build.gradle.kts`: `kotl
 **Not raised, and why:** Compose BOM 2026.08 and later, Navigation 2.10 and Lifecycle 2.11 require **compileSdk 37 and AGP 9.1 or
 newer**, and the new Material 3 removes `MenuAnchorType`, which two of our screens use. That is a migration of its own and needs the
 screens looked at on a phone. Coil (2.7.0 here, 3.x is a major rewrite), `compose-destinations` (2.2.0, 2.3.0 exists),
-MMRL `ui` (`v33953`, `v34410` exists) and the Cargo dependencies of `ksud` (upstream's own Dependabot pull requests from October
-were never merged) were left as they are.
+MMRL `ui` (`v33953`, `v34410` exists) and the Cargo dependencies were left as upstream has them: `cargo update` would move 129 crates of `ksud`
+(and several of `ksuinit`), and some of those are git branch dependencies (`libc`, `android_bootimg`, `ksu_props`, `rustix`),
+which would pull in changes nobody has reviewed into a daemon that runs as root. KernelSU-Next's own Dependabot pull requests from
+October were never merged either.
 
 ## CI
 
