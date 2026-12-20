@@ -171,7 +171,7 @@ larger than your stock one.
 * `repack_boot.py`: synthetic boot images (header v0, v2, v3, v4).
 * The manager signature check runs in user space, from the drivers' own code, on APKs signed with 4096 and 2048-bit keys.
 
-### Tested on a phone (three devices, one session each: take it as first data points, not a guarantee)
+### Tested on a phone (four devices, one session each, the fourth only preliminary: take it as first data points, not a guarantee)
 
 Results below are what the maintainer reported seeing on their own phones.
 
@@ -209,5 +209,22 @@ Results below are what the maintainer reported seeing on their own phones.
   custom local version suffix and the changed build stamp did not stop them loading (the module loader compares symbol CRCs with `CONFIG_MODVERSIONS`, not the release string). The `-Hoshi` suffix itself has not been booted yet.
 * Because it is a flashed kernel, the root persists across reboots.
 * Not checked: how long it stays stable, battery and performance, SELinux denials in the log, whether the Samsung layers (KDP / RKP / DEFEX) do anything.
+
+**Galaxy A14 5G (`SM-A146M`, Exynos 1330 / S5E8535, Android 15 / One UI 7.0, firmware `A146MUBU8DYF4`, binary 8)**, the loadable module patched
+into the boot image with the app's own patcher and flashed the normal way (written to the phone, not loaded into RAM).
+**Preliminary: one phone, three attempts; only the boot and the manager's own report were looked at.**
+* **MochiSU (Mochi, generic) 0.2.1**: boot loop.
+* **MochiSU Hoshi 0.2.1, first attempt**: booted, no root.
+* **MochiSU Hoshi 0.2.1, second attempt**: booted, and the Home screen showed *Working* ("root is ready"), version `0.2.1 (35010-6)`,
+  implementation *LKM (GKI2)*, interception method *Tracepoint*, manager signature *Official MochiSU key ✓*, meta-module not installed,
+  0 superusers and 0 modules (a screenshot of that screen was provided).
+* Not recorded: the phone's kernel version string (so the KMI, and which bundled module the patcher chose, are not known), what differed
+  between the two Hoshi attempts, which partition was patched, and whether the Diagnostics showed the Samsung-layer line.
+* Not checked: a root shell (`su -c id`), granting root to an app, installing modules, whether it survives reboots over time, stability,
+  battery. These are planned on the maintainer's own device.
+* An observation, not a conclusion: on the Galaxy A56 the generic module also failed (it rebooted the phone) where the Samsung variant
+  worked, and here the generic Mochi build is again the one that looped. If this phone's kernel is not `android15-6.6` (not recorded), the
+  Hoshi app bundles the same generic module as Mochi for it (only `android15-6.6` has a Samsung variant), and then the difference between
+  the two editions is not explained by the module. It needs the kernel version and a repeat on the same phone to say more.
 
 Not tested: any other device, Kitsune (the SuSFS edition) on any phone, and a clean (non-soft) boot of the A56 with a loader that persists nothing.
