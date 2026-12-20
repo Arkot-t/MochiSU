@@ -16,6 +16,7 @@ workflows named in the table below still exist.
 | GKI, 5.10+ (Pixel 6+, most 2022+ phones, Galaxy S23/A55/A56 and similar) | LKM: a loadable module patched into `init_boot`/`boot` through the app. Keeps the stock kernel. | `Build LKM` (Samsung: `Build Samsung LKM`) |
 | Not GKI: 4.4 – 4.19 (and 5.4 vendor kernels): Poco F1, OnePlus 6/8, Pixel 3/4, LineageOS and other custom ROM kernels | Full kernel with the **legacy driver** built in | `Build kernel (non-GKI / 4.x)` |
 | Samsung with an older vendor kernel (4.14 / 4.19: S9, S10, S20, many A-series) | Full kernel with the legacy driver, Samsung protections switched off | `Build kernel (Samsung)` |
+| Samsung **Exynos** with a GKI kernel (Galaxy A14 5G, **preliminary**, one phone) | The LKM bundled in the MochiSU **Hoshi** app, patched into **both** `init_boot.img` and `vendor_boot.img`; see [the Exynos section](#samsung-exynos-patch-both-init_boot-and-vendor_boot) | none: the module comes inside the app |
 
 Check your kernel in *Settings → About phone → Software information → Kernel version*.
 `5.10.x-android12` and newer means GKI, so use the LKM workflows.
@@ -138,6 +139,37 @@ The tool keeps the ramdisk and header, keeps Samsung's `SEANDROIDENFORCE` traile
 AVB footer (an unlocked bootloader is required either way) and refuses an image that would be
 larger than your stock one.
 
+### Samsung Exynos: patch both `init_boot` and `vendor_boot`
+
+**One phone, preliminary.** On the Galaxy A14 5G (`SM-A146M`, Exynos 1330) the maintainer reports that root only came up after the app's
+patcher was run on **both** `init_boot.img` and `vendor_boot.img` and both patched images were flashed. With only one of the two the phone
+booted and the app had no root. How that is done with the app:
+
+1. Take the stock `init_boot.img` and `vendor_boot.img` of **your exact firmware** (from the AP package) and keep an untouched copy of both.
+2. In the MochiSU Hoshi app open *Install → Select a file*, pick `init_boot.img` and patch it. Then do the same with `vendor_boot.img`.
+   The patcher (`ksud boot-patch`) works on **one image per run** and detects the kind of image from its header, so there is no "both"
+   option and nothing to choose.
+3. Flash the two patched images the way you flash one (on a Samsung, Odin in the AP slot).
+4. Reboot and open the app.
+
+**Direct install cannot do this.** It picks `init_boot` when the phone has one (and the kernel is not `android12-*`), otherwise `boot`;
+the app never asks for `vendor_boot` there. Only *Select a file* patches a `vendor_boot` image.
+
+What is known and what is not:
+
+* It is **one phone in one session**, and the report is the maintainer's conclusion, not a controlled test: no run of the same build with
+  one image against two is recorded, and it was not recorded which attempt used which images. Treat it as a lead for other Exynos phones,
+  not as a rule.
+* **Why** is not known, and nobody looked: no stock `init_boot.img` / `vendor_boot.img` of this firmware was available when this was written.
+  KernelSU's own installation guide patches only the image that holds the generic ramdisk (`init_boot` where the phone has one, otherwise
+  `boot`) and never mentions `vendor_boot`. On the other side, KernelSU-Next issue #1767 (closed; its cause was not read) reports a Pixel 10
+  on an Android 17 beta where patching `vendor_boot` loaded nothing while patching `init_boot` worked. So `vendor_boot` is not normally the
+  place that matters, and the A14 5G result points at something in how this phone's images are laid out.
+* A way to find out: look at the two stock images. Which ramdisk holds `/init`, which entry of `vendor_boot` the patcher edits (it
+  takes the vendor ramdisk entry named `init_boot`, else the one with an empty name), and in which order the bootloader hands the ramdisks
+  to the kernel. Not done.
+* Not tested: any other Exynos phone, and a phone whose firmware has no `init_boot`.
+
 ## What is checked
 
 `build.sh` runs the pieces below; any failure stops the build before an artifact exists.
@@ -218,8 +250,11 @@ into the boot image with the app's own patcher and flashed the normal way (writt
 * **MochiSU Hoshi 0.2.1, second attempt**: booted, and the Home screen showed *Working* ("root is ready"), version `0.2.1 (35010-6)`,
   implementation *LKM (GKI2)*, interception method *Tracepoint*, manager signature *Official MochiSU key ✓*, meta-module not installed,
   0 superusers and 0 modules (a screenshot of that screen was provided).
-* Not recorded: the phone's kernel version string (so the KMI, and which bundled module the patcher chose, are not known), what differed
-  between the two Hoshi attempts, which partition was patched, and whether the Diagnostics showed the Samsung-layer line.
+* The maintainer's finding on this phone: root needs **both** `init_boot` and `vendor_boot` patched with the app and flashed; with only
+  one of them it boots without root (see [Samsung Exynos](#samsung-exynos-patch-both-init_boot-and-vendor_boot)). It is the maintainer's
+  conclusion, not a recorded before/after test, so it is **not confirmed** that this is what separated the two Hoshi attempts.
+* Not recorded: the phone's kernel version string (so the KMI, and which bundled module the patcher chose, are not known), which images
+  each attempt used, and whether the Diagnostics showed the Samsung-layer line.
 * Not checked: a root shell (`su -c id`), granting root to an app, installing modules, whether it survives reboots over time, stability,
   battery. These are planned on the maintainer's own device.
 * An observation, not a conclusion: on the Galaxy A56 the generic module also failed (it rebooted the phone) where the Samsung variant

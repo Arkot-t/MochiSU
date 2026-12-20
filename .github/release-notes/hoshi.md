@@ -8,10 +8,11 @@ The Samsung edition of MochiSU: the same app plus the Samsung layer (KDP / RKP /
 | --- | --- | --- |
 | Galaxy A06 4G (`SM-A065M`, `android15-6.6.56`) | **full kernel** flashed with Odin | boots, **Working**, root, modules load, Wi-Fi and camera normal |
 | Galaxy A56 (`android15-6.6`) | Samsung-variant module loaded in RAM | **Working**, modules run (temporary: gone after a reboot) |
+| Galaxy A14 5G (`SM-A146M`, Exynos 1330, Android 15), **preliminary** | module patched into **both** `init_boot` and `vendor_boot` with the app (0.2.1), flashed | boots, the app shows **Working**; root for apps and modules not checked yet. With only one of the two images it booted **without root** |
 
 The 0.2.0 apps of all three editions were installed and worked on the maintainer's phones. At release time, <number> itself had not been tried on a phone. MochiSU does **not** hide root from other apps.
 
-> **On a Samsung use the full kernel or the Hoshi module.** The generic `android15-6.6` module rebooted the Galaxy A56, so in this release that module is the Samsung variant. The modules for other kernel versions are generic and have not been tried on a Samsung phone, where RKP may reboot it.
+> **On a Samsung use the full kernel or the Hoshi module.** The generic `android15-6.6` module rebooted the Galaxy A56, so in this release that module is the Samsung variant. The modules for other kernel versions are generic. Apart from the preliminary Galaxy A14 5G result (its kernel version was not recorded), they have not been tried on a Samsung phone, where RKP may reboot it.
 
 ## Install
 
@@ -21,11 +22,12 @@ The 0.2.0 apps of all three editions were installed and worked on the maintainer
 | Your phone | What to use |
 | --- | --- |
 | Android 12+ with a GKI kernel | the `*_kernelsu.ko` for your kernel in the files below. In the app, open **Install**, patch your `boot.img` / `init_boot.img` and flash it |
+| Samsung Exynos with a GKI kernel (seen on the Galaxy A14 5G, preliminary) | the same module, patched into **both** `init_boot.img` **and** `vendor_boot.img`: *Install → Select a file*, once for each image (the app patches one image per run), then flash both. On that phone one image alone gave no root; one phone only, reason unknown |
 | Older or non-GKI kernel | a full kernel with the MochiSU driver, see `docs/KERNEL_BUILD.md` |
 
 3. Reboot and open the app. It should say **Working** and **MochiSU release key ✓**.
 
-> Keep a copy of your stock `boot` / `init_boot` image and know how to restore it before you flash anything.
+> Keep a copy of your stock `boot` / `init_boot` image (and `vendor_boot` on an Exynos) and know how to restore it before you flash anything.
 
 ### Full kernel on a Samsung
 
