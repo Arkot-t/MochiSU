@@ -80,5 +80,6 @@ signed with throw-away 4096 and 2048-bit keys, and CI runs it. It fails on the d
 * A fourth phone, a Galaxy A14 5G (`SM-A146M`, Android 15), booted with the module patched into its boot image and the app reported *Working*. The root grant was not checked there, so it is **preliminary** (see KERNEL_BUILD.md).
 * On that Exynos phone the maintainer reports that root needed **both** `init_boot` and `vendor_boot` patched with the app and flashed; with
   only one the phone booted without root. That is about getting the module loaded at boot, which comes *before* step 1 of the table in
-  section 1. Why it takes two images there was not investigated; see "Samsung Exynos" in [KERNEL_BUILD.md](KERNEL_BUILD.md).
+  section 1. The stock images show `/init` only in `init_boot`, so that image alone should be enough, and why a second one was needed is not
+  explained; a test with only `init_boot` patched is pending. See "Samsung Exynos" in [KERNEL_BUILD.md](KERNEL_BUILD.md).
 * Still untested: other models and ROMs, long-term stability, and what the Samsung layers (KDP/RKP/DEFEX) change in practice.
