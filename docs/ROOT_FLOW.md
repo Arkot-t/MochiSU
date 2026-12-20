@@ -78,4 +78,7 @@ signed with throw-away 4096 and 2048-bit keys, and CI runs it. It fails on the d
 * The complete path (steps 1-7 and the root grant) has been seen working on three phones: a Poco F1 (legacy driver, built in), a Galaxy A06 and
   a Galaxy A56 (GKI driver; full kernel on the A06, module loaded in RAM on the A56). See "Tested on a phone" in [KERNEL_BUILD.md](KERNEL_BUILD.md).
 * A fourth phone, a Galaxy A14 5G (`SM-A146M`, Android 15), booted with the module patched into its boot image and the app reported *Working*. The root grant was not checked there, so it is **preliminary** (see KERNEL_BUILD.md).
+* On that Exynos phone the maintainer reports that root needed **both** `init_boot` and `vendor_boot` patched with the app and flashed; with
+  only one the phone booted without root. That is about getting the module loaded at boot, which comes *before* step 1 of the table in
+  section 1. Why it takes two images there was not investigated; see "Samsung Exynos" in [KERNEL_BUILD.md](KERNEL_BUILD.md).
 * Still untested: other models and ROMs, long-term stability, and what the Samsung layers (KDP/RKP/DEFEX) change in practice.
